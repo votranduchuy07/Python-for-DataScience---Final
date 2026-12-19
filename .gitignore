@@ -1,8 +1,7 @@
+data/
+.venv/
 __pycache__/
+ket_qua/
+.pytest_cache/
 *.pyc
 .ipynb_checkpoints/
-.venv/
-
-data/**
-!data/**/
-!data/**/.gitkeep

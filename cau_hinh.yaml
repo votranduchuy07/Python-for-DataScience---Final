@@ -1,0 +1,155 @@
+# Cau hinh duy nhat cua du an. Moi duong dan la duong dan tuong doi tinh tu thu muc goc kho.
+
+nhom: "XX"
+thanh_vien: ["MSSV1", "MSSV2", "MSSV3", "MSSV4"]
+cau_hoi: >-
+  Van toc luu thong va ty le un tac khac nhau the nao giua cac cap duong, loai duong, va nhung
+  doan duong nao la diem nghen thuong xuyen nhat tai TP.HCM?
+seed: 20262
+
+duong_dan:
+  raw: data/raw
+  external: data/external
+  interim: data/interim
+  processed: data/processed
+  ket_qua: ket_qua
+  hinh: ket_qua/hinh
+  bang: ket_qua/bang
+  nhat_ky: ket_qua/nhat_ky.log
+  tom_tat: ket_qua/tom_tat.json
+  du_lieu_hop_nhat: data/interim/du_lieu_hop_nhat.pkl
+  du_lieu_sach: data/processed/du_lieu_sach.pkl
+  du_lieu_sach_chua_loc_lap: data/interim/du_lieu_sach_chua_loc_lap.pkl
+  thong_ke_lam_sach: data/interim/thong_ke_lam_sach.json
+  thong_tin_nguon: data/interim/thong_tin_nguon.json
+  ket_qua_phan_tich: data/interim/ket_qua_phan_tich.json
+
+# Hai nguon du lieu. Tep trong thu muc raw duoc nhan dien theo tap cot, khong theo ten tep.
+nguon:
+  doan_duong:
+    ten: "doan duong (segments)"
+    cot_nhan_dien: [_id, s_node_id, e_node_id, street_level, street_name]
+    khoa: _id
+    cot_bo_qua: [created_at, updated_at]
+  trang_thai:
+    ten: "trang thai toc do (segment_status)"
+    cot_nhan_dien: [segment_id, velocity, updated_at]
+    khoa: segment_id
+
+# Cot thiet yeu cua bang sau hop nhat: thieu cot nao thi phat ThieuCotError; o thieu o cac cot
+# nay thi bo dong. street_level can cho phan tich theo cap duong. max_velocity KHONG thiet yeu.
+cot_bat_buoc: [segment_id, updated_at, velocity, street_level]
+
+kieu_cot:
+  so_nguyen: [_id, segment_id, s_node_id, e_node_id, street_id, street_level]
+  so_thuc: [velocity, max_velocity, length]
+  thoi_gian: [updated_at]
+  # Don vi da xac minh cho tung cot so (tu dien du lieu): chuoi "20 km/h" duoc doi thanh 20 va
+  # dem la sai kieu da sua; don vi khac (vd "mph") hoac chuoi khong khop day du thi thanh thieu.
+  # length khong khai bao don vi vi don vi met chua duoc xac minh tu nguon.
+  don_vi_chap_nhan:
+    velocity: [km/h]
+    max_velocity: [km/h]
+
+# Mien gia tri hop le [nho nhat, lon nhat]; null = khong gioi han. Ngoai mien -> coi la gia tri sai.
+mien_gia_tri:
+  velocity: [0, 120]
+  max_velocity: [5, 120]
+  length: [1, null]
+  street_level: [1, 4]
+
+mui_gio: Asia/Ho_Chi_Minh
+
+# Cach xu ly gia tri thieu theo tung cot.
+#   loai_dong: bo dong;  dien_gia_tri: dien hang so;  dien_trung_vi_theo: dien trung vi theo nhom;
+#   giu_nguyen: chu dong giu o thieu (khong dien, khong bo dong), dem rieng la "thieu giu lai".
+# Moi cot trong cot_bat_buoc phai dung loai_dong.
+xu_ly_thieu:
+  segment_id: {cach: loai_dong}
+  updated_at: {cach: loai_dong}
+  velocity: {cach: loai_dong}
+  street_level: {cach: loai_dong}
+  street_name: {cach: dien_gia_tri, gia_tri: "Khong ro"}
+  street_type: {cach: dien_gia_tri, gia_tri: "khac"}
+  max_velocity: {cach: giu_nguyen}
+  length: {cach: dien_trung_vi_theo, nhom: street_type}
+
+chuan_hoa_danh_muc:
+  # Cot ten: bo khoang trang thua, chuan hoa Unicode NFC, gop cac bien the khac hoa/thuong
+  # ve dang xuat hien nhieu nhat trong du lieu.
+  cot_ten: [street_name]
+  # Cot loai duong: chi giu cac loai duong giao thong, moi gia tri khac gop thanh gia_tri_khac.
+  cot_loai: street_type
+  loai_hop_le: [motorway, motorway_link, trunk, trunk_link, primary, primary_link,
+                secondary, secondary_link, tertiary, tertiary_link, unclassified,
+                residential, service, pedestrian]
+  gia_tri_khac: khac
+
+ban_ghi_trung:
+  # Trung su kien do = trung CHINH XAC ca ba cot (thoi gian khong lam tron). Hai lan do khac
+  # thoi diem nhung cung toc do la hai quan sat hop le, khong phai ban ghi trung.
+  khoa_su_kien: [segment_id, updated_at, velocity]
+  # Cung doan duong, cung thoi diem nhung khac toc do = xung dot: giu ca hai, chi dem ghi nhan.
+  khoa_xung_dot: [segment_id, updated_at]
+  cot_thoi_gian: updated_at
+  # Ma ban ghi (_id) chi dung de sap thu tu on dinh, khong thuoc khoa su kien.
+  cot_ma_ban_ghi: _id
+
+# Chuoi lap keo dai cua velocity = 1 (nghi van gia tri bi ket). Chuoi = cac lan do lien tiep
+# cung doan, cung toc do, moi lan cach lan truoc <= khoang_cach_toi_da_giay; bi loai khi thoi luong
+# (cuoi - dau) >= thoi_luong_toi_thieu_phut VA so thoi diem do >= so_thoi_diem_toi_thieu.
+# Day la loai theo gia dinh phan tich (khong phai loi do da xac nhan). bat: false = giu toan bo.
+nghi_van_lap:
+  bat: true
+  toc_do: 1
+  khoang_cach_toi_da_giay: 60
+  thoi_luong_toi_thieu_phut: 30
+  so_thoi_diem_toi_thieu: 30
+  # Luoi nguong ung vien de khao sat (bang b11); quy tac chon phai nam trong luoi.
+  luoi_khao_sat:
+    khoang_cach_giay: [30, 60, 120]
+    thoi_luong_phut: [15, 30, 60, 120]
+    so_thoi_diem: [10, 30, 60]
+
+phan_tich:
+  # Nguong un tac DUY NHAT: velocity < 5 km/h la un tac; dung 5 km/h KHONG tinh la un tac.
+  # Day la nguong quy uoc cua nghien cuu (chua co nguon chinh thuc duoc xac minh).
+  nguong_un_tac: 5
+  cot_toc_do: velocity
+  cot_cap_duong: street_level
+  cot_loai_duong: street_type
+  cot_ten_duong: street_name
+  cot_doan_duong: segment_id
+  # Nhom (cap duong / loai duong) can dat CA BA nguong de duoc xep hang; nhom it mau van co trong
+  # bang mo ta (du_mau = False). Chon tu khao sat B1/B2: loai bo cac nhom chi co vai ngay hoac vai
+  # doan (motorway: 2 ngay, motorway_link: 15 ban ghi, tertiary_link: 28 doan). Quy uoc mo ta,
+  # khong phai nguong y nghia thong ke.
+  nhom_du_mau:
+    so_ban_ghi_toi_thieu: 200
+    so_doan_toi_thieu: 30
+    so_ngay_toi_thieu: 10
+    # Nhom chi de mo ta, khong xep hang (vd "khac" gom nhieu nhan OSM khong phai loai duong).
+    nhom_khong_xep_hang: [khac]
+  # Toc do hop le nhung duoc thong ke rieng de khao sat (khong bi loai): bang b5.
+  toc_do_dang_nghi: [0, 1]
+
+# Diem nghen: doan duong co dau hieu un tac lap lai qua nhieu ngay. Nguong do phu chon tu khao sat
+# B13: 62% doan chi duoc do 1 ngay, trung vi 5 lan do/doan; chi 10,7% doan co >= 5 ngay.
+diem_nghen:
+  so_lan_do_toi_thieu: 20     # tranh doan chi vai lan do (1 lan do un tac = 100%)
+  so_ngay_toi_thieu: 5        # ty le ngay co un tac co do phan giai <= 20%
+  so_khung_gio_toi_thieu: 3   # quan sat o it nhat 3 gio khac nhau trong ngay
+  so_diem_nghen: 10           # toi da; khong ha nguong de lap day
+  # Thu tu xep hang (cot, giam|tang); hoa o moi tieu chi thi ma doan nho hon dung truoc.
+  thu_tu_xep_hang:
+    - [ty_le_ngay_un_tac_pt, giam]
+    - [ty_le_o_un_tac_pt, giam]
+    - [ty_le_ban_ghi_un_tac_pt, giam]
+    - [toc_do_trung_vi, tang]
+    - [so_ngay, giam]
+
+bieu_do:
+  dpi: 200
+  mau: ["#4472B2", "#C47B42", "#5B8E5A", "#8C6BB1"]  # van toc, un tac, phu 1, phu 2
+  mau_phu: "#B7B7B7"  # nhom thieu mau / so lieu bo sung
+  mau_chu: "#000000"
