@@ -1,0 +1,209 @@
+"""Lop va ham lam sach: chuyen kieu, chuan hoa danh muc, xu ly thieu, loai trung, loai chuoi lap."""
+
+from __future__ import annotations
+
+import logging
+import math
+import re
+import unicodedata
+from abc import ABC, abstractmethod
+from collections.abc import Iterator
+from decimal import Decimal
+from typing import ClassVar
+
+import numpy as np
+import pandas as pd
+
+from .cau_hinh import CauHinh
+from .lop_co_so import (
+    CotToanGiaTriThieuError,
+    DuLieuRongError,
+    GiaTriDienKhongHopLeError,
+    KhongKhopError,
+    kiem_tra_cot,
+)
+
+nhat_ky = logging.getLogger(__name__)
+
+MAU_SO_DAY_DU = re.compile(r"^([+-]?\d+(?:\.\d+)?)(?:\s*(\S.*))?$")
+GIOI_HAN_INT64 = 2**63 - 1
+MAU_KHOANG_TRANG = re.compile(r"\s+")
+
+
+def _lam_trong_thanh_thieu(cot: pd.Series) -> pd.Series:
+    """Bien chuoi rong hoac chi co khoang trang thanh gia tri thieu."""
+    chuoi = cot.astype(object)
+    la_trong = chuoi.map(lambda v: isinstance(v, str) and v.strip() == "")
+    return chuoi.where(~la_trong, None)
+
+
+class BuocLamSach(ABC):
+    """Mot buoc lam sach doc lap: nhan bang, tra ve bang moi va so o/dong da xu ly."""
+
+    khoa_thong_ke: ClassVar[str] = ""
+
+    def __init__(self, cau_hinh: CauHinh) -> None:
+        """Tao buoc lam sach.
+
+        Tham so:
+            cau_hinh: cau hinh chua tham so cua buoc.
+
+        Tra ve:
+            None.
+        """
+        self._cau_hinh = cau_hinh
+        self.dong_bi_loai = 0
+        self.chi_tiet: dict[str, int] = {}
+
+    @abstractmethod
+    def ap_dung(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+        """Ap dung buoc lam sach len mot ban sao cua df.
+
+        Tham so:
+            df: bang dau vao (khong bi sua).
+
+        Tra ve:
+            Cap (bang moi, so o hoac so dong da xu ly).
+        """
+
+    def __repr__(self) -> str:
+        """Chuoi mo ta buoc, dung trong nhat ky.
+
+        Tra ve:
+            Ten lop va khoa thong ke cua buoc.
+        """
+        return f"{type(self).__name__}(khoa_thong_ke='{self.khoa_thong_ke}')"
+
+
+class ChuyenKieuDuLieu(BuocLamSach):
+    """Chuyen cot so va cot thoi gian ve dung kieu; o sai kieu/ngoai mien thanh gia tri thieu.
+
+    Sai kieu: o co gia tri nhung khong phai so dang chuan (vd '20 km/h' phai doi don vi; 'abc',
+    '20 mph', 'inf', 3.5 o cot so nguyen thi khong doc duoc va thanh thieu). Ngoai mien: o doc
+    duoc thanh so nhung nam ngoai 'mien_gia_tri'.
+    Hai loai duoc dem rieng; chi so o sai kieu duoc tinh vao khoa 'kieu_sai'.
+    """
+
+    khoa_thong_ke = "kieu_sai"
+
+    def __init__(self, cau_hinh: CauHinh) -> None:
+        """Tao buoc chuyen kieu.
+
+        Tham so:
+            cau_hinh: cau hinh chua muc 'kieu_cot', 'mien_gia_tri', 'mui_gio'.
+
+        Tra ve:
+            None.
+        """
+        super().__init__(cau_hinh)
+        self.so_sai_kieu_theo_cot: dict[str, int] = {}
+        self.so_ngoai_mien_theo_cot: dict[str, int] = {}
+
+    @staticmethod
+    def doc_so(gia_tri: str, don_vi_hop_le: tuple[str, ...],
+               la_so_nguyen: bool) -> tuple[object, str]:
+        """Doc mot chuoi so theo dinh dang chat che.
+
+        Chi chap nhan chuoi khop DAY DU dang so (dau cham thap phan, vd '60', '-3', '12.5'),
+        co the kem MOT don vi nam trong `don_vi_hop_le` (vd '20 km/h'). Moi chuoi khac ('20 mph',
+        'abc1xyz', '10-20', '12,5', 'inf', '1e3') la sai kieu. So nguyen phai nguyen chinh xac va
+        nam trong pham vi int64; so thuc phai huu han.
+
+        Tham so:
+            gia_tri: chuoi can doc (da bo o rong).
+            don_vi_hop_le: cac don vi da xac minh cho cot nay (so sanh khong phan biet hoa/thuong).
+            la_so_nguyen: True neu cot la so nguyen.
+
+        Tra ve:
+            Cap (gia tri int/float hoac None, trang thai 'hop_le' | 'doi_don_vi' | 'sai_kieu').
+        """
+        khop = MAU_SO_DAY_DU.match(str(gia_tri).strip())
+        if khop is None:
+            return None, "sai_kieu"
+        so, don_vi = khop.group(1), khop.group(2)
+        if don_vi is not None and don_vi.strip().lower() not in {d.lower() for d in don_vi_hop_le}:
+            return None, "sai_kieu"
+        trang_thai = "hop_le" if don_vi is None else "doi_don_vi"
+        thap_phan = Decimal(so)
+        if la_so_nguyen:
+            if thap_phan != thap_phan.to_integral_value():
+                return None, "sai_kieu"
+            so_nguyen = int(thap_phan)
+            if not -GIOI_HAN_INT64 <= so_nguyen <= GIOI_HAN_INT64:
+                return None, "sai_kieu"
+            return so_nguyen, trang_thai
+        so_thuc = float(thap_phan)
+        if not math.isfinite(so_thuc):
+            return None, "sai_kieu"
+        return so_thuc, trang_thai
+
+    @staticmethod
+    def _tao_mang(gia_tri: list, la_so_nguyen: bool) -> pd.api.extensions.ExtensionArray:
+        """Tao mang Int64/Float64 co mat na; so nguyen khong di qua float (dung > 2**53)."""
+        thieu = np.array([v is None for v in gia_tri], dtype=bool)
+        if la_so_nguyen:
+            so = np.array([0 if v is None else v for v in gia_tri], dtype=np.int64)
+            return pd.arrays.IntegerArray(so, thieu)
+        so = np.array([0.0 if v is None else v for v in gia_tri], dtype=np.float64)
+        return pd.arrays.FloatingArray(so, thieu)
+
+    def _chuyen_cot_so(self, ten_cot: str, cot: pd.Series, la_so_nguyen: bool,
+                       mien: list | None) -> tuple[pd.Series, int, int]:
+        """Doc mot cot so; tra ve (cot moi, so o sai kieu, so o ngoai mien)."""
+        goc = _lam_trong_thanh_thieu(cot)
+        don_vi = tuple(self._cau_hinh["kieu_cot"].get("don_vi_chap_nhan", {}).get(ten_cot, []))
+        ket_qua_doc = {v: self.doc_so(v, don_vi, la_so_nguyen) for v in goc.dropna().unique()}
+        # Danh sach Python thuan (khong Series.map): pandas khong ep so nguyen lon sang float.
+        doc = [(None, None) if pd.isna(v) else ket_qua_doc[v] for v in goc.tolist()]
+        gia_tri_doc = [g for g, _ in doc]
+        sai_kieu = pd.Series([t in ("sai_kieu", "doi_don_vi") for _, t in doc], index=cot.index)
+        gia_tri = pd.Series(self._tao_mang(gia_tri_doc, la_so_nguyen), index=cot.index)
+        ngoai_mien = pd.Series(False, index=cot.index)
+        if mien is not None:
+            thap = -np.inf if mien[0] is None else mien[0]
+            cao = np.inf if mien[1] is None else mien[1]
+            ngoai_mien = (gia_tri.notna() & ((gia_tri < thap) | (gia_tri > cao))).fillna(False)
+            gia_tri = gia_tri.mask(ngoai_mien)
+        if not la_so_nguyen:
+            gia_tri = gia_tri.astype(float)
+        return gia_tri, int(sai_kieu.sum()), int(ngoai_mien.astype(bool).sum())
+
+    def _chuyen_cot_thoi_gian(self, cot: pd.Series) -> tuple[pd.Series, int]:
+        """Doc cot thoi gian ve mui gio du an; tra ve (cot, so o sai kieu)."""
+        goc = _lam_trong_thanh_thieu(cot)
+        thoi_gian = pd.to_datetime(goc, utc=True, format="ISO8601", errors="coerce")
+        sai = goc.notna() & thoi_gian.isna()
+        if sai.any():
+            bu = pd.to_datetime(goc.where(sai), utc=True, format="mixed", errors="coerce")
+            thoi_gian = thoi_gian.fillna(bu)
+        return thoi_gian.dt.tz_convert(self._cau_hinh["mui_gio"]), int(sai.sum())
+
+    def ap_dung(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+        """Chuyen kieu cac cot khai bao trong muc 'kieu_cot' cua cau hinh.
+
+        Tham so:
+            df: bang dau vao, cot dang chuoi.
+
+        Tra ve:
+            Cap (bang moi, so o sai kieu). So o ngoai mien nam trong chi_tiet['ngoai_mien'].
+        """
+        ket_qua = df.copy()
+        kieu = self._cau_hinh["kieu_cot"]
+        mien = self._cau_hinh["mien_gia_tri"]
+        self.so_sai_kieu_theo_cot, self.so_ngoai_mien_theo_cot = {}, {}
+        for ten_cot in kieu["so_nguyen"] + kieu["so_thuc"]:
+            if ten_cot in ket_qua.columns:
+                ket_qua[ten_cot], sai_kieu, ngoai_mien = self._chuyen_cot_so(
+                    ten_cot, ket_qua[ten_cot], ten_cot in kieu["so_nguyen"], mien.get(ten_cot))
+                self.so_sai_kieu_theo_cot[ten_cot] = sai_kieu
+                self.so_ngoai_mien_theo_cot[ten_cot] = ngoai_mien
+                nhat_ky.info("  chuyen kieu cot %s: %d o sai kieu, %d o ngoai mien",
+                             ten_cot, sai_kieu, ngoai_mien)
+        for ten_cot in kieu["thoi_gian"]:
+            if ten_cot in ket_qua.columns:
+                ket_qua[ten_cot], sai_kieu = self._chuyen_cot_thoi_gian(ket_qua[ten_cot])
+                self.so_sai_kieu_theo_cot[ten_cot] = sai_kieu
+                nhat_ky.info("  chuyen kieu cot %s: %d o sai dinh dang thoi gian",
+                             ten_cot, sai_kieu)
+        self.chi_tiet = {"ngoai_mien": sum(self.so_ngoai_mien_theo_cot.values())}
+        return ket_qua, sum(self.so_sai_kieu_theo_cot.values())
