@@ -304,3 +304,68 @@ class XuLyGiaTriThieu(BuocLamSach):
         if cot_nhom in df.columns:
             cot = cot.fillna(cot.groupby(df[cot_nhom].astype(str)).transform("median"))
         return cot.fillna(trung_vi_chung)
+
+class ChuanHoaDanhMuc(BuocLamSach):
+    """Dua cac bien the viet khac nhau cua cung mot danh muc ve mot dang chuan."""
+
+    khoa_thong_ke = "danh_muc_chuan_hoa"
+
+    @staticmethod
+    def chuan_hoa_chuoi(gia_tri: object) -> object:
+        """Chuan hoa Unicode NFC, gop khoang trang lien tiep, bo khoang trang hai dau.
+
+        Tham so:
+            gia_tri: mot o bat ky.
+
+        Tra ve:
+            Chuoi da chuan hoa, hoac None neu o rong hay thieu.
+        """
+        if not isinstance(gia_tri, str):
+            return None
+        chuoi = MAU_KHOANG_TRANG.sub(" ", unicodedata.normalize("NFC", gia_tri)).strip()
+        return chuoi or None
+
+    def _gop_bien_the_ten(self, cot: pd.Series) -> pd.Series:
+        """Gop bien the ten duong (NFC, khoang trang, hoa/thuong) ve dang pho bien nhat."""
+        sach = cot.astype(object).map(self.chuan_hoa_chuoi)
+        khoa = sach.map(lambda v: v.casefold() if isinstance(v, str) else None)
+        dem = pd.DataFrame({"khoa": khoa, "dang": sach}).dropna().value_counts().reset_index()
+        dem = dem.sort_values(["khoa", "count", "dang"], ascending=[True, False, True])
+        dang_chuan = dem.drop_duplicates("khoa").set_index("khoa")["dang"]
+        return khoa.map(dang_chuan).astype(object).where(sach.notna(), None)
+
+    def _gop_loai(self, cot: pd.Series) -> pd.Series:
+        """Chuan hoa loai duong; gia tri ngoai danh sach hop le thanh nhan khac."""
+        tham_so = self._cau_hinh["chuan_hoa_danh_muc"]
+        sach = cot.astype(object).map(self.chuan_hoa_chuoi).map(
+            lambda v: v.lower() if isinstance(v, str) else None)
+        hop_le = sach.isin(tham_so["loai_hop_le"]) | sach.isna()
+        return sach.where(hop_le, tham_so["gia_tri_khac"])
+
+    def ap_dung(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+        """Chuan hoa cot ten va cot loai khai bao trong muc 'chuan_hoa_danh_muc'.
+
+        Tham so:
+            df: bang dau vao.
+
+        Tra ve:
+            Cap (bang moi, so o co gia tri bi doi sang dang chuan).
+        """
+        ket_qua = df.copy()
+        tham_so = self._cau_hinh["chuan_hoa_danh_muc"]
+        tong = 0
+        cac_cot = [(c, self._gop_bien_the_ten) for c in tham_so["cot_ten"]]
+        cac_cot.append((tham_so["cot_loai"], self._gop_loai))
+        for ten_cot, ham in cac_cot:
+            if ten_cot not in ket_qua.columns:
+                continue
+            goc = ket_qua[ten_cot].astype(object)
+            moi = ham(goc)
+            doi = goc.notna() & moi.notna() & (goc != moi)
+            ket_qua[ten_cot] = moi
+            tong += int(doi.sum())
+            nhat_ky.info("  chuan hoa cot %s: %d o, %d -> %d gia tri khac nhau", ten_cot,
+                         int(doi.sum()), goc.nunique(), moi.nunique())
+        return ket_qua, tong
+
+    
