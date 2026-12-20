@@ -207,3 +207,100 @@ class ChuyenKieuDuLieu(BuocLamSach):
                              ten_cot, sai_kieu)
         self.chi_tiet = {"ngoai_mien": sum(self.so_ngoai_mien_theo_cot.values())}
         return ket_qua, sum(self.so_sai_kieu_theo_cot.values())
+
+class XuLyGiaTriThieu(BuocLamSach):
+    """Xu ly o thieu theo tung cot: bo dong, dien hang so, dien trung vi nhom, hoac giu nguyen.
+
+    So tra ve chi gom o thieu DA xu ly (bo dong hoac dien). O thieu duoc chu dong giu lai
+    (cach 'giu_nguyen') duoc dem rieng trong chi_tiet['thieu_giu_lai'].
+    """
+
+    khoa_thong_ke = "gia_tri_thieu"
+
+    def __init__(self, cau_hinh: CauHinh) -> None:
+        """Tao buoc xu ly gia tri thieu.
+
+        Tham so:
+            cau_hinh: cau hinh chua muc 'xu_ly_thieu'.
+
+        Tra ve:
+            None.
+        """
+        super().__init__(cau_hinh)
+        self.so_xu_ly_theo_cot: dict[str, int] = {}
+        self.so_giu_lai_theo_cot: dict[str, int] = {}
+
+    def ap_dung(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+        """Xu ly gia tri thieu theo muc 'xu_ly_thieu' cua cau hinh.
+
+        Tham so:
+            df: bang dau vao da chuyen kieu.
+
+        Tra ve:
+            Cap (bang moi, so o thieu da xu ly bang cach bo dong hoac dien gia tri).
+
+        Ngoai le:
+            GiaTriDienKhongHopLeError: khi gia tri sau khi dien nam ngoai mien hop le.
+            (Cot can dien trung vi ma toan thieu thi giu nguyen o thieu va ghi canh bao.)
+        """
+        quy_tac = {c: q for c, q in self._cau_hinh["xu_ly_thieu"].items() if c in df.columns}
+        self.so_xu_ly_theo_cot, self.so_giu_lai_theo_cot = {}, {}
+
+        cot_bo_dong = [c for c, q in quy_tac.items() if q["cach"] == "loai_dong"]
+        for ten_cot in cot_bo_dong:
+            self.so_xu_ly_theo_cot[ten_cot] = int(df[ten_cot].isna().sum())
+        # Ban sao ro rang sau khi loc de phep gan cot ben duoi khong tac dong len df goc
+        # (tranh SettingWithCopyWarning tren pandas 2.x).
+        ket_qua = (df.dropna(subset=cot_bo_dong) if cot_bo_dong else df).copy()
+        self.dong_bi_loai = len(df) - len(ket_qua)
+        kieu = self._cau_hinh["kieu_cot"]
+        cot_so = set(kieu["so_nguyen"]) | set(kieu["so_thuc"])
+
+        for ten_cot, q in quy_tac.items():
+            so_thieu = int(ket_qua[ten_cot].isna().sum())
+            if q["cach"] == "dien_gia_tri":
+                cot = ket_qua[ten_cot] if ten_cot in cot_so else ket_qua[ten_cot].astype(object)
+                ket_qua[ten_cot] = cot.fillna(q["gia_tri"])
+                self.so_xu_ly_theo_cot[ten_cot] = so_thieu
+            elif q["cach"] == "dien_trung_vi_theo":
+                ket_qua[ten_cot] = self._dien_trung_vi(ket_qua, ten_cot, q["nhom"])
+                con_thieu = int(ket_qua[ten_cot].isna().sum())
+                self.so_xu_ly_theo_cot[ten_cot] = so_thieu - con_thieu
+                if con_thieu:
+                    self.so_giu_lai_theo_cot[ten_cot] = con_thieu
+                    nhat_ky.warning("  cot %s toan gia tri thieu: khong tinh duoc trung vi, giu "
+                                    "nguyen %d o thieu", ten_cot, con_thieu)
+            elif q["cach"] == "giu_nguyen":
+                self.so_giu_lai_theo_cot[ten_cot] = so_thieu
+            if q["cach"] in ("dien_gia_tri", "dien_trung_vi_theo"):
+                self._kiem_tra_mien_sau_dien(ket_qua[ten_cot], ten_cot)
+
+        tong = sum(self.so_xu_ly_theo_cot.values())
+        self.chi_tiet = {"thieu_giu_lai": sum(self.so_giu_lai_theo_cot.values())}
+        nhat_ky.info("  xu ly thieu: %d o da xu ly %s; giu lai %s; bo %d dong thieu cot %s",
+                     tong, self.so_xu_ly_theo_cot, self.so_giu_lai_theo_cot,
+                     self.dong_bi_loai, cot_bo_dong)
+        return ket_qua, tong
+
+    def _kiem_tra_mien_sau_dien(self, cot: pd.Series, ten_cot: str) -> None:
+        """Bao loi neu gia tri sau khi dien nam ngoai mien hop le cua cot."""
+        mien = self._cau_hinh["mien_gia_tri"].get(ten_cot)
+        if mien is None:
+            return
+        so = pd.to_numeric(cot, errors="coerce")
+        sai = so.notna() & (((so < mien[0]) if mien[0] is not None else False)
+                            | ((so > mien[1]) if mien[1] is not None else False))
+        if bool(sai.any()):
+            raise GiaTriDienKhongHopLeError(
+                f"Sau khi dien, cot '{ten_cot}' co {int(sai.sum())} o nam ngoai mien {mien}")
+
+    @staticmethod
+    def _dien_trung_vi(df: pd.DataFrame, ten_cot: str, cot_nhom: str) -> pd.Series:
+        """Dien trung vi theo nhom, thieu nhom dung trung vi chung; toan thieu thi giu nguyen."""
+        cot = df[ten_cot].astype(float)
+        if not cot.isna().any() or cot.isna().all():
+            return cot
+        trung_vi_chung = cot.median()
+        if cot_nhom in df.columns:
+            cot = cot.fillna(cot.groupby(df[cot_nhom].astype(str)).transform("median"))
+        return cot.fillna(trung_vi_chung)
