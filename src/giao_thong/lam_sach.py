@@ -368,4 +368,76 @@ class ChuanHoaDanhMuc(BuocLamSach):
                          int(doi.sum()), goc.nunique(), moi.nunique())
         return ket_qua, tong
 
-    
+class LoaiBanGhiTrung(BuocLamSach):
+    """Loai ban ghi trung su kien do: trung CHINH XAC moi cot trong 'khoa_su_kien'.
+
+    Thoi gian so sanh chinh xac, khong lam tron. Hai lan do khac thoi diem nhung cung toc do
+    KHONG bi coi la trung. Dong cung 'khoa_xung_dot' (cung doan, cung thoi diem) nhung khac toc
+    do la xung dot: duoc giu lai ca hai va chi dem de ghi nhan.
+    """
+
+    khoa_thong_ke = "ban_ghi_trung"
+
+    def __init__(self, cau_hinh: CauHinh) -> None:
+        """Tao buoc loai trung.
+
+        Tham so:
+            cau_hinh: cau hinh chua muc 'ban_ghi_trung'.
+
+        Tra ve:
+            None.
+        """
+        super().__init__(cau_hinh)
+        self.danh_dau = pd.DataFrame(columns=["thoi_gian", "trung", "xung_dot"])
+
+    def danh_dau_trung(self, df: pd.DataFrame) -> pd.Series:
+        """Danh dau dong trung su kien (True); dong dau tien cua moi nhom la False.
+
+        Tham so:
+            df: bang da chuyen kieu, da sap theo thoi gian.
+
+        Tra ve:
+            Cot logic cung chi so voi df.
+        """
+        return df.duplicated(subset=self._cau_hinh["ban_ghi_trung"]["khoa_su_kien"],
+                             keep="first")
+
+    def danh_dau_xung_dot(self, df: pd.DataFrame) -> pd.Series:
+        """Danh dau moi dong thuoc nhom cung 'khoa_xung_dot' nhung khac gia tri do.
+
+        Tham so:
+            df: bang da bo dong trung su kien.
+
+        Tra ve:
+            Cot logic cung chi so voi df.
+        """
+        return df.duplicated(subset=self._cau_hinh["ban_ghi_trung"]["khoa_xung_dot"],
+                             keep=False)
+
+    def ap_dung(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+        """Sap bang theo thoi gian (va ma ban ghi) roi bo cac dong trung su kien.
+
+        Tham so:
+            df: bang dau vao da chuyen kieu.
+
+        Tra ve:
+            Cap (bang moi, so dong trung da bo).
+        """
+        tham_so = self._cau_hinh["ban_ghi_trung"]
+        cot_tg = tham_so["cot_thoi_gian"]
+        kiem_tra_cot(df, tham_so["khoa_su_kien"], "buoc loai ban ghi trung")
+        cot_sap = [cot_tg] + ([tham_so["cot_ma_ban_ghi"]]
+                              if tham_so["cot_ma_ban_ghi"] in df.columns else [])
+        da_sap = df.sort_values(cot_sap, kind="stable")
+        trung = self.danh_dau_trung(da_sap)
+        ket_qua = da_sap[~trung]
+        xung_dot = self.danh_dau_xung_dot(ket_qua).reindex(da_sap.index, fill_value=False)
+        self.danh_dau = pd.DataFrame({"thoi_gian": da_sap[cot_tg], "trung": trung,
+                                      "xung_dot": xung_dot})
+        self.dong_bi_loai = int(trung.sum())
+        self.chi_tiet = {"dong_xung_dot": int(xung_dot.sum())}
+        nhat_ky.info("  loai trung: bo %d dong trung chinh xac theo %s; %d dong xung dot "
+                     "(cung %s, khac gia tri) duoc giu lai", self.dong_bi_loai,
+                     tham_so["khoa_su_kien"], self.chi_tiet["dong_xung_dot"],
+                     tham_so["khoa_xung_dot"])
+        return ket_qua, self.dong_bi_loai
