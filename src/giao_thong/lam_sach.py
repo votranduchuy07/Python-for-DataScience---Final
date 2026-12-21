@@ -441,3 +441,128 @@ class LoaiBanGhiTrung(BuocLamSach):
                      tham_so["khoa_su_kien"], self.chi_tiet["dong_xung_dot"],
                      tham_so["khoa_xung_dot"])
         return ket_qua, self.dong_bi_loai
+
+class LoaiChuoiGiaTriLap(BuocLamSach):
+    """Loai cac dong thuoc chuoi lap keo dai cua mot gia tri toc do (nghi van gia tri bi ket).
+
+    Chuoi = cac lan do lien tiep tren cung doan duong, cung toc do, moi lan cach lan truoc khong
+    qua 'khoang_cach_toi_da_giay'. Chuoi ket thuc khi doi doan, doi toc do, khoang cach vuot
+    nguong, thoi gian khong hop le hoac gap thoi diem xung dot (cung doan, cung thoi diem, khac
+    toc do; dong xung dot khong thuoc chuoi nao). Chi chuoi co toc do = 'toc_do', thoi luong
+    >= 'thoi_luong_toi_thieu_phut' va so thoi diem >= 'so_thoi_diem_toi_thieu' bi loai. Day la
+    du lieu nghi van bi loai theo gia dinh phan tich, khong phai loi do da xac nhan.
+    """
+
+    khoa_thong_ke = "nghi_van_lap"
+    MA_LY_DO: ClassVar[str] = "LAP_KEO_DAI"
+    COT_CHUOI: ClassVar[list[str]] = [
+        "ma_chuoi", "doan_duong", "toc_do", "bat_dau", "ket_thuc", "thoi_luong_phut",
+        "so_lan_do", "so_thoi_diem", "ma_ly_do"]
+
+    def __init__(self, cau_hinh: CauHinh) -> None:
+        """Tao buoc loai chuoi lap.
+
+        Tham so:
+            cau_hinh: cau hinh chua muc 'nghi_van_lap'.
+
+        Tra ve:
+            None.
+        """
+        super().__init__(cau_hinh)
+        self.bang_vao = pd.DataFrame()
+        self.bang_chuoi = pd.DataFrame(columns=self.COT_CHUOI)
+        self.danh_dau = pd.DataFrame(columns=["thoi_gian", "doan_duong", "la_muc_tieu",
+                                              "bi_loai"])
+
+    def _cot(self) -> tuple[str, str, str]:
+        """Ten cot doan duong, thoi gian, toc do lay tu cau hinh."""
+        return (self._cau_hinh["phan_tich"]["cot_doan_duong"],
+                self._cau_hinh["ban_ghi_trung"]["cot_thoi_gian"],
+                self._cau_hinh["phan_tich"]["cot_toc_do"])
+
+    def tim_chuoi(self, df: pd.DataFrame,
+                  khoang_cach_giay: float) -> tuple[np.ndarray, pd.DataFrame, np.ndarray]:
+        """Tim moi chuoi cung toc do lien tiep tren tung doan duong.
+
+        Tham so:
+            df: bang da chuyen kieu (khong can sap xep; khong bi sua).
+            khoang_cach_giay: khoang cach toi da giua hai lan do lien tiep trong mot chuoi.
+
+        Tra ve:
+            Bo ba (ma chuoi cua tung dong theo thu tu cua df, NaN neu dong la xung dot;
+            bang chuoi; mang danh dau dong xung dot theo thu tu cua df).
+        """
+        cot_doan, cot_tg, cot_v = self._cot()
+        bang = df[[cot_doan, cot_tg, cot_v]].reset_index(drop=True)
+        bang = bang.sort_values([cot_doan, cot_tg], kind="stable")
+        xung_dot = bang.groupby([cot_doan, cot_tg])[cot_v].transform("nunique").gt(1)
+        hop_le = ~xung_dot
+        khoang_cach = bang[cot_tg] - bang[cot_tg].shift()
+        noi_tiep = (hop_le & hop_le.shift(fill_value=False)
+                    & bang[cot_doan].eq(bang[cot_doan].shift())
+                    & bang[cot_v].eq(bang[cot_v].shift())
+                    & (khoang_cach <= pd.Timedelta(seconds=khoang_cach_giay)).fillna(False))
+        ma = (~noi_tiep).cumsum().astype(float).where(hop_le)
+        chuoi = bang.assign(ma_chuoi=ma).dropna(subset=["ma_chuoi"]).groupby("ma_chuoi").agg(
+            doan_duong=(cot_doan, "first"), toc_do=(cot_v, "first"),
+            bat_dau=(cot_tg, "min"), ket_thuc=(cot_tg, "max"),
+            so_lan_do=(cot_v, "size"), so_thoi_diem=(cot_tg, "nunique"))
+        # Thoi luong chinh xac (Timedelta) dung de so sanh; chi lam tron khi xuat bang/hinh.
+        chuoi["thoi_luong"] = chuoi["ket_thuc"] - chuoi["bat_dau"]
+        chuoi["thoi_luong_phut"] = chuoi["thoi_luong"].dt.total_seconds() / 60
+        return ma.sort_index().to_numpy(), chuoi, xung_dot.sort_index().to_numpy()
+
+    def la_chuoi_nghi_van(self, chuoi: pd.DataFrame, thoi_luong_phut: float,
+                          so_thoi_diem: int) -> pd.Series:
+        """Danh dau chuoi cua toc do muc tieu dat ca nguong thoi luong va so thoi diem.
+
+        Tham so:
+            chuoi: bang chuoi tu tim_chuoi.
+            thoi_luong_phut: thoi luong toi thieu (phut), so sanh >=.
+            so_thoi_diem: so thoi diem do phan biet toi thieu, so sanh >=.
+
+        Tra ve:
+            Cot logic theo chi so cua bang chuoi.
+        """
+        return ((chuoi["toc_do"] == self._cau_hinh["nghi_van_lap"]["toc_do"])
+                & (chuoi["thoi_luong"] >= pd.Timedelta(minutes=thoi_luong_phut))
+                & (chuoi["so_thoi_diem"] >= so_thoi_diem))
+
+    def ap_dung(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+        """Loai cac dong thuoc chuoi nghi van (neu 'nghi_van_lap.bat' = true).
+
+        Tham so:
+            df: bang dau vao da bo trung (khong bi sua).
+
+        Tra ve:
+            Cap (bang moi giu nguyen thu tu dong con lai, so dong bi loai).
+        """
+        tham_so = self._cau_hinh["nghi_van_lap"]
+        cot_doan, cot_tg, cot_v = self._cot()
+        self.bang_vao = df
+        la_muc_tieu = (df[cot_v] == tham_so["toc_do"]).to_numpy()
+        ma, chuoi, xung_dot = self.tim_chuoi(df, tham_so["khoang_cach_toi_da_giay"])
+        nghi_van = chuoi[self.la_chuoi_nghi_van(
+            chuoi, tham_so["thoi_luong_toi_thieu_phut"], tham_so["so_thoi_diem_toi_thieu"])]
+        if not tham_so["bat"]:
+            nghi_van = nghi_van.iloc[0:0]
+        bi_loai = np.isin(ma, nghi_van.index.to_numpy())
+        self.bang_chuoi = nghi_van.reset_index().assign(ma_ly_do=self.MA_LY_DO)[self.COT_CHUOI]
+        self.danh_dau = pd.DataFrame({"thoi_gian": df[cot_tg].to_numpy(),
+                                      "doan_duong": df[cot_doan].to_numpy(),
+                                      "la_muc_tieu": la_muc_tieu, "bi_loai": bi_loai})
+        self.dong_bi_loai = int(bi_loai.sum())
+        self.chi_tiet = {
+            "toc_do_lap_truoc_loc": int(la_muc_tieu.sum()),
+            "dong_loai_chuoi_lap": self.dong_bi_loai,
+            "so_chuoi_lap_bi_loai": len(nghi_van),
+            "toc_do_lap_con_giu": int((la_muc_tieu & ~bi_loai).sum()),
+            "dong_xung_dot_thoi_diem": int(xung_dot.sum()),
+        }
+        nhat_ky.info("  loai lap: bo %d dong thuoc %d chuoi toc do = %g (khoang cach <= %ss, "
+                     ">= %s phut, >= %s thoi diem; bat=%s); con giu %d dong toc do = %g",
+                     self.dong_bi_loai, len(nghi_van), tham_so["toc_do"],
+                     tham_so["khoang_cach_toi_da_giay"], tham_so["thoi_luong_toi_thieu_phut"],
+                     tham_so["so_thoi_diem_toi_thieu"], tham_so["bat"],
+                     self.chi_tiet["toc_do_lap_con_giu"], tham_so["toc_do"])
+        return df[~bi_loai], self.dong_bi_loai
