@@ -100,3 +100,34 @@ class PhanTichTocDo:
         return self._df
 
     # ------------------------------------------------------------- tong hop chung
+
+def tong_hop(self, theo: list[str]) -> pd.DataFrame:
+        """Tong hop so lieu toc do theo cac cot duoc chi dinh.
+
+        Tham so:
+            theo: danh sach ten cot dung de nhom (co the la cot dan xuat 'gio', 'ngay').
+
+        Tra ve:
+            Bang moi, moi dong mot nhom: so_ban_ghi, so_doan, so_ngay, toc_do_tb,
+            toc_do_trung_vi, toc_do_q1, toc_do_q3, do_lech_chuan, so_ban_ghi_un_tac,
+            ty_le_un_tac_pt (% ban ghi). So lieu lam tron 2 chu so.
+
+        Ngoai le:
+            ThieuCotError: khi mot ten cot trong `theo` khong co trong du lieu.
+        """
+        return self._tong_hop_tho(list(theo)).round(2)
+
+    def _tong_hop_tho(self, theo: list[str]) -> pd.DataFrame:
+        """Nhu tong_hop nhung KHONG lam tron, dung cho xep hang va tinh ty le."""
+        kiem_tra_cot(self._df, theo, "du lieu phan tich")
+        cot_v = self._tham_so["cot_toc_do"]
+        nhom = self._df.groupby(theo, observed=True, sort=True)
+        ket_qua = nhom[cot_v].agg(
+            so_ban_ghi="size", toc_do_tb="mean", toc_do_trung_vi="median",
+            toc_do_q1=lambda s: float(np.percentile(s, 25)),
+            toc_do_q3=lambda s: float(np.percentile(s, 75)), do_lech_chuan="std")
+        ket_qua.insert(1, "so_doan", nhom[self._tham_so["cot_doan_duong"]].nunique())
+        ket_qua.insert(2, "so_ngay", nhom["ngay"].nunique())
+        ket_qua["so_ban_ghi_un_tac"] = nhom["la_un_tac"].sum().astype(int)
+        ket_qua["ty_le_un_tac_pt"] = ket_qua["so_ban_ghi_un_tac"] / ket_qua["so_ban_ghi"] * 100
+        return ket_qua.reset_index()
