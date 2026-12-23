@@ -39,3 +39,64 @@ def _gia_tri_python(gia_tri: object) -> object:
         return _so(gia_tri)
     return gia_tri
 
+
+class PhanTichTocDo:
+    """Tinh toc do va ty le ban ghi un tac theo cap duong, loai duong va tung doan duong."""
+
+    def __init__(self, df: pd.DataFrame, cau_hinh: CauHinh) -> None:
+        """Tao doi tuong phan tich tu bang da lam sach.
+
+        Tham so:
+            df: bang da lam sach (khong bi sua).
+            cau_hinh: cau hinh chua muc 'phan_tich' va 'diem_nghen'.
+
+        Tra ve:
+            None.
+
+        Ngoai le:
+            DuLieuRongError: khi df khong co dong nao.
+            ThieuCotError: khi df thieu cot toc do, cap duong, loai duong, ten duong, doan duong
+                hoac thoi gian.
+        """
+        self._cau_hinh = cau_hinh
+        self._tham_so = cau_hinh["phan_tich"]
+        self._diem_nghen = cau_hinh["diem_nghen"]
+        self._cot_tg = cau_hinh["ban_ghi_trung"]["cot_thoi_gian"]
+        if df.empty:
+            raise DuLieuRongError("Bang dua vao phan tich khong co dong nao")
+        kiem_tra_cot(df, [self._tham_so[k] for k in (
+            "cot_toc_do", "cot_cap_duong", "cot_loai_duong", "cot_ten_duong", "cot_doan_duong")]
+            + [self._cot_tg], "du lieu dau vao phan tich")
+        thoi_gian = pd.to_datetime(df[self._cot_tg])
+        toc_do = df[self._tham_so["cot_toc_do"]].astype(float)
+        self._df = df.assign(gio=thoi_gian.dt.hour.to_numpy(),
+                             ngay=thoi_gian.dt.strftime("%Y-%m-%d").to_numpy(),
+                             la_un_tac=(toc_do < self.nguong_un_tac).to_numpy())
+
+    def __len__(self) -> int:
+        """So dong du lieu dang phan tich.
+
+        Tra ve:
+            So nguyen.
+        """
+        return len(self._df)
+
+    def __repr__(self) -> str:
+        """Chuoi mo ta doi tuong phan tich, dung trong nhat ky.
+
+        Tra ve:
+            So dong va nguong un tac.
+        """
+        return f"PhanTichTocDo(so_dong={len(self)}, nguong_un_tac={self.nguong_un_tac})"
+
+    @property
+    def nguong_un_tac(self) -> float:
+        """Nguong toc do (km/h): velocity NHO HON nguong nay thi ban ghi la un tac."""
+        return float(self._tham_so["nguong_un_tac"])
+
+    @property
+    def du_lieu(self) -> pd.DataFrame:
+        """Bang da them cot dan xuat gio, ngay, la_un_tac."""
+        return self._df
+
+    # ------------------------------------------------------------- tong hop chung
