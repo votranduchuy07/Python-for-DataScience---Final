@@ -198,3 +198,25 @@ Dữ liệu:
 Cột số nguyên (`s_node_id`) có "9007199254740993" (2^53 + 1) và một ô trống:
 - Kết quả là kiểu `Int64` với giá trị 9007199254740993 chính xác, ô trống là `<NA>`.
 - Không đi qua float, nên không mất chính xác và không báo lỗi "cannot safely cast".
+
+## 6. Tổng hợp theo tuyến (`tests/test_phan_tich.py`, `tests/test_bieu_do.py`)
+
+Khoá gộp tên chỉ dùng tạm trong `thong_ke_tuyen_duong` (không đổi `street_name`, không thuộc khâu
+làm sạch), nên bốn khoá của `thong_ke_lam_sach` ở đầu tệp không đổi.
+
+**Theo tuyến trên bảng D** (ngưỡng thử: ≥ 3 bản ghi, ≥ 1 đoạn):
+
+| Tên | Đoạn | Lần đo | Lần ùn tắc (< 5) | Tỷ lệ | Số ngày | Có trong bảng? |
+|---|---|---|---|---|---|---|
+| A | 1, 2 | 6 | 3 (4, 3, 2) | 50% | 3 | có |
+| C | 4 | 3 | 1 (0) | 33,33% | 2 | có |
+| B | 3 | 1 | — | — | — | không (1 < 3 bản ghi) |
+| D | 5 | 2 | — | — | — | không (2 < 3 bản ghi) |
+
+Với ngưỡng thật (500 bản ghi, 5 đoạn), bảng rỗng.
+
+**Hình H5** (bảng tự tạo trong `tests/test_bieu_do.py`):
+- Tuyến X gồm 2 đoạn, tốc độ 2, 3, 4, 40 → 3/4 = 75%.
+- Tuyến Y gồm 2 đoạn, tốc độ 1, 30, 30, 30 → 1/4 = 25%.
+- Ngưỡng thử ≥ 4 bản ghi, ≥ 2 đoạn: thanh vẽ từ dưới lên là [25, 75], nhãn xám "3/4 · 2 đoạn · 2 ngày".
+- Ngưỡng thật: không tuyến nào đạt, hình chỉ hiện thông báo.
