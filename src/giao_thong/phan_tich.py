@@ -272,3 +272,21 @@ class PhanTichTocDo:
                                  dtype="Int64").reindex(bang.index)
         return bang.sort_values(["hang", cot_doan], kind="stable",
                                 na_position="last").reset_index(drop=True)
+
+    def diem_nghen(self) -> pd.DataFrame:
+        """Danh sach toi da 'so_diem_nghen' doan du mau co dau hieu un tac lap lai nhieu nhat.
+
+        Khong ha nguong de lap day: neu it doan du mau hon thi tra ve dung so thuc te.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            Cac dong dau tien cua thong_ke_doan() co hang <= so_diem_nghen (co the rong).
+        """
+        return self._loc_top(self.thong_ke_doan())
+
+    def _loc_top(self, bang: pd.DataFrame) -> pd.DataFrame:
+        """Lay cac doan co hang tu 1 den so_diem_nghen trong bang thong_ke_doan."""
+        hang = bang["hang"].astype("Float64").fillna(np.inf)
+        return bang[(hang <= self._diem_nghen["so_diem_nghen"]).to_numpy()].reset_index(drop=True)
