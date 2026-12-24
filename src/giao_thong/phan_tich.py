@@ -454,109 +454,6 @@ class PhanTichTocDo:
             mot["giao_diem_nghen_voi_toan_bo"] = len(top & top_toan_bo)
             dong.append(mot)
         return pd.DataFrame(dong, dtype=object)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    
     def khoa_ten_tuyen(self, ten: object) -> object:
         """Khoa gop ten tam thoi cho bang tuyen duong (khong sua du lieu, khong thuoc lam sach).
 
@@ -623,15 +520,118 @@ class PhanTichTocDo:
 
 
 
+class BangTruocSauLamSach:
+    """Lap bang so sanh khuyet tat truoc va sau lam sach (bang b4).
 
+    Chi DOC ket qua da tinh (bang B3, thong_ke_lam_sach, so lieu bo sung, bang sach). So con lai
+    tren du lieu sach (danh muc, sai kieu, ngoai mien, ban ghi trung, chuoi lap) duoc kiem bang
+    cach goi lai cac buoc phat hien co san tren BAN SAO cua bang sach; khong ghi de, khong tinh lai
+    buoc lam sach nao.
+    """
 
+    COT: ClassVar[list[str]] = ["loai_khuyet_tat", "don_vi", "truoc_xu_ly", "da_xu_ly",
+                                "sau_xu_ly", "la_khoa_de_bai", "ghi_chu"]
 
+    def __init__(self, bang_loi: pd.DataFrame, thong_ke: dict[str, int],
+                 chi_tiet: dict[str, int], sau: pd.DataFrame, so_dong_tho: int,
+                 cau_hinh: CauHinh) -> None:
+        """Tao bo lap bang tu ket qua da co.
 
+        Tham so:
+            bang_loi: bang B3 (DoLuongLoi.bang_loi_theo_cot).
+            thong_ke: ket qua thong_ke_lam_sach (bon khoa).
+            chi_tiet: so lieu bo sung (DoLuongLoi.chi_tiet).
+            sau: bang da lam sach (khong bi sua).
+            so_dong_tho: so dong bang hop nhat truoc lam sach.
+            cau_hinh: cau hinh du an.
 
+        Tra ve:
+            None.
 
+        Ngoai le:
+            DuLieuRongError: khi bang B3 hoac bang sach khong co dong nao.
+        """
+        if bang_loi.empty or sau.empty:
+            raise DuLieuRongError("Bang B3 hoac bang sach rong: khong lap duoc bang truoc/sau")
+        self._bang_loi = bang_loi
+        self._thong_ke = thong_ke
+        self._chi_tiet = chi_tiet
+        self._sau = sau
+        self._so_dong_tho = int(so_dong_tho)
+        self._cau_hinh = cau_hinh
 
+    def _con_lai(self) -> dict[str, int]:
+        """Goi lai cac buoc phat hien co san tren ban sao bang sach, dem khuyet tat con lai.
 
+        Tra ve:
+            Tu dien: kieu_sai, ngoai_mien, danh_muc, ban_ghi_trung, chuoi_lap.
+        """
+        chuyen_kieu = ChuyenKieuDuLieu(self._cau_hinh)
+        _, kieu_sai = chuyen_kieu.ap_dung(self._sau.copy())
+        _, danh_muc = ChuanHoaDanhMuc(self._cau_hinh).ap_dung(self._sau.copy())
+        _, trung = LoaiBanGhiTrung(self._cau_hinh).ap_dung(self._sau.copy())
+        _, chuoi_lap = LoaiChuoiGiaTriLap(self._cau_hinh).ap_dung(self._sau.copy())
+        return {"kieu_sai": int(kieu_sai), "ngoai_mien": int(chuyen_kieu.chi_tiet["ngoai_mien"]),
+                "danh_muc": int(danh_muc), "ban_ghi_trung": int(trung),
+                "chuoi_lap": int(chuoi_lap)}
 
+    def _ghi_chu_ngoai_mien(self) -> str:
+        """Mo ta o ngoai mien theo tung cot (mien lay tu cau hinh, so o lay tu B3)."""
+        mien = self._cau_hinh["mien_gia_tri"]
+        don_vi = self._cau_hinh["kieu_cot"].get("don_vi_chap_nhan", {})
+        phan = []
+        for _, dong in self._bang_loi[self._bang_loi["so_o_ngoai_mien"] > 0].iterrows():
+            cot = dong["cot"]
+            thap, cao = mien.get(cot, [None, None])
+            if thap is not None and cao is not None:
+                mo_ta = f"{cot} ngoai [{thap:g}, {cao:g}]"
+            elif cao is not None:
+                mo_ta = f"{cot} > {cao:g}"
+            else:
+                mo_ta = f"{cot} < {thap:g}"
+            if don_vi.get(cot):
+                mo_ta += f" {don_vi[cot][0]}"
+            phan.append(f"{mo_ta}: {int(dong['so_o_ngoai_mien'])}")
+        return "; ".join(phan)
+
+    def bang(self) -> pd.DataFrame:
+        """Lap bang b4: moi dong mot loai khuyet tat, so truoc / da xu ly / sau xu ly.
+
+        Tra ve:
+            Bang cot COT, dung bay dong theo thu tu: gia tri thieu, ngoai mien, danh muc chua
+            chuan hoa, chuoi lap nghi van, sai kieu, ban ghi trung, tong so dong. O trong (NA) khi
+            khong ap dung.
+        """
+        b3, tk, ct = self._bang_loi, self._thong_ke, self._chi_tiet
+        con_lai = self._con_lai()
+        giu = b3[(b3["cach_xu_ly_thieu"] == "giu_nguyen") & (b3["so_o_thieu_con_lai"] > 0)]
+        ghi_chu_thieu = ("sau xu ly con " + ", ".join(
+            f"{int(n)} o {c} giu nguyen" for c, n in zip(giu["cot"], giu["so_o_thieu_con_lai"]))
+            + "; " if not giu.empty else "") + "da_xu_ly gom o ngoai mien doi thanh thieu"
+        toc_do_lap = self._cau_hinh["nghi_van_lap"]["toc_do"]
+        ngoai_mien = int(b3["so_o_ngoai_mien"].sum())
+        dong = [
+            ("Giá trị thiếu", "ô", int(b3["so_o_thieu_tho"].sum()), tk["gia_tri_thieu"],
+             int(b3["so_o_thieu_con_lai"].sum()), True, ghi_chu_thieu),
+            ("Ngoài miền", "ô", ngoai_mien, ngoai_mien, con_lai["ngoai_mien"], False,
+             self._ghi_chu_ngoai_mien()),
+            ("Danh mục chưa chuẩn hoá", "ô", tk["danh_muc_chuan_hoa"], tk["danh_muc_chuan_hoa"],
+             con_lai["danh_muc"], True, ""),
+            (f"Chuỗi lặp {toc_do_lap:g} km/h nghi vấn", "dòng", ct["dong_loai_chuoi_lap"],
+             ct["dong_loai_chuoi_lap"], con_lai["chuoi_lap"], False,
+             f"{ct['so_chuoi_lap_bi_loai']} chuoi; giu {ct['toc_do_lap_con_giu']} dong "
+             f"velocity = {toc_do_lap:g}"),
+            ("Sai kiểu", "ô", tk["kieu_sai"], tk["kieu_sai"], con_lai["kieu_sai"], True, ""),
+            ("Bản ghi trùng", "dòng", tk["ban_ghi_trung"], tk["ban_ghi_trung"],
+             con_lai["ban_ghi_trung"], True, ""),
+            ("Tổng số dòng", "dòng", self._so_dong_tho, None, len(self._sau), False, ""),
+        ]
+        ket_qua = pd.DataFrame(dong, columns=self.COT)
+        for cot in ("truoc_xu_ly", "da_xu_ly", "sau_xu_ly"):
+            ket_qua[cot] = pd.array(ket_qua[cot], dtype="Int64")
+        return ket_qua
+
+    
 class PhanTichDoNhay:
     """So sanh ket qua giua kich ban chinh (da loai chuoi lap nghi van) va kich ban giu toan bo."""
 

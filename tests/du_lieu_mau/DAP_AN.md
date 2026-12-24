@@ -220,3 +220,20 @@ Với ngưỡng thật (500 bản ghi, 5 đoạn), bảng rỗng.
 - Tuyến Y gồm 2 đoạn, tốc độ 1, 30, 30, 30 → 1/4 = 25%.
 - Ngưỡng thử ≥ 4 bản ghi, ≥ 2 đoạn: thanh vẽ từ dưới lên là [25, 75], nhãn xám "3/4 · 2 đoạn · 2 ngày".
 - Ngưỡng thật: không tuyến nào đạt, hình chỉ hiện thông báo.
+
+## 7. Bảng trước / sau làm sạch b4 (`tests/test_phan_tich.py`)
+
+Lấy từ B3, `thong_ke_lam_sach` và số liệu bổ sung của dữ liệu mẫu (11 → 7 dòng).
+
+| Loại | Đơn vị | Trước | Đã xử lý | Sau | Cách tính tay |
+|---|---|---|---|---|---|
+| Giá trị thiếu | ô | 15 | 6 | 3 | ô trống sẵn sau hợp nhất: `max_velocity` 6 (dòng 2, 3, 5, 6, 7, 10), `street_name` 2 (dòng 5, 7), `updated_at` 1 (dòng 6), khoá mồ côi 99 (dòng 7) thiếu `s_node_id`, `e_node_id`, `length`, `street_id`, `street_level`, `street_type` = 6 → 15. Sau xử lý còn 3 ô `max_velocity` giữ nguyên (dòng 2, 10, 5) |
+| Ngoài miền | ô | 3 | 3 | 0 | velocity 250 (dòng 3) = 1; length 0 (dòng 2, 10) = 2 |
+| Danh mục chưa chuẩn hoá | ô | 5 | 5 | 0 | như mục "Bốn khoá" |
+| Chuỗi lặp 1 km/h nghi vấn | dòng | 0 | 0 | 0 | dữ liệu mẫu không có velocity = 1 |
+| Sai kiểu | ô | 1 | 1 | 0 | "20 km/h" (dòng 4) |
+| Bản ghi trùng | dòng | 1 | 1 | 0 | dòng 9 trùng dòng 8 |
+| Tổng số dòng | dòng | 11 | (trống) | 7 | |
+
+Cột "Sau" của các dòng danh mục, sai kiểu, ngoài miền, trùng và chuỗi lặp được kiểm bằng cách chạy lại
+các bước phát hiện có sẵn trên bản sao của bảng sạch; bảng sạch không bị sửa.

@@ -15,9 +15,9 @@ from giao_thong import tong_hop, tra_loi_cau_hoi
 from giao_thong.cau_hinh import CauHinh
 from giao_thong.lop_co_so import DuLieuRongError, ThieuCotError
 from giao_thong.phan_tich import DoNhayNguongChuoi, PhanTichDoNhay, PhanTichTocDo
-
-
-
+from giao_thong import thong_ke_lam_sach
+from giao_thong.lam_sach import DoLuongLoi
+from giao_thong.phan_tich import BangTruocSauLamSach
 
 TEP_CAU_HINH = Path(__file__).resolve().parents[1] / "cau_hinh.yaml"
 
@@ -283,3 +283,33 @@ def test_tong_hop_theo_tuyen_duong(bang_d: pd.DataFrame, tmp_path: Path) -> None
     # nguong that (500 ban ghi, 5 doan): khong ten nao dat -> bang rong du cot
     rong = PhanTichTocDo(bang_d, CauHinh.mac_dinh()).thong_ke_tuyen_duong()
     assert rong.empty and "ty_le_ban_ghi_un_tac_pt" in rong.columns
+
+
+def test_bang_truoc_sau_lam_sach_du_lieu_mau(bang_tho: pd.DataFrame,
+                                            bang_sach: pd.DataFrame) -> None:
+    # Dap an tinh tay: tests/du_lieu_mau/DAP_AN.md muc 7
+    cau_hinh = CauHinh.mac_dinh()
+    do_luong = DoLuongLoi(bang_tho, cau_hinh)
+    ban_sao = bang_sach.copy()
+    bang = BangTruocSauLamSach(do_luong.bang_loi_theo_cot(),
+                               thong_ke_lam_sach(bang_tho, bang_sach), do_luong.chi_tiet,
+                               bang_sach, len(bang_tho), cau_hinh).bang()
+    assert bang.columns.tolist() == ["loai_khuyet_tat", "don_vi", "truoc_xu_ly", "da_xu_ly",
+                                     "sau_xu_ly", "la_khoa_de_bai", "ghi_chu"]
+    assert bang["truoc_xu_ly"].tolist() == [15, 3, 5, 0, 1, 1, 11]
+    assert bang["da_xu_ly"].tolist()[:6] == [6, 3, 5, 0, 1, 1]
+    assert pd.isna(bang["da_xu_ly"].iloc[6])
+    assert bang["sau_xu_ly"].tolist() == [3, 0, 0, 0, 0, 0, 7]
+    assert bang["la_khoa_de_bai"].tolist() == [True, False, True, False, True, True, False]
+    assert bang.at[0, "ghi_chu"].startswith("sau xu ly con 3 o max_velocity giu nguyen")
+    assert bang.at[1, "ghi_chu"] == "velocity ngoai [0, 120] km/h: 1; length < 1: 2"
+    pd.testing.assert_frame_equal(bang_sach, ban_sao)
+
+
+def test_bang_truoc_sau_lam_sach_dau_vao_rong(bang_tho: pd.DataFrame,
+                                             bang_sach: pd.DataFrame) -> None:
+    do_luong = DoLuongLoi(bang_tho, CauHinh.mac_dinh())
+    with pytest.raises(DuLieuRongError):
+        BangTruocSauLamSach(do_luong.bang_loi_theo_cot(), {}, {}, bang_sach.iloc[0:0], 0,
+                            CauHinh.mac_dinh())
+
