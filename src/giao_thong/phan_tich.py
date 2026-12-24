@@ -350,4 +350,171 @@ class PhanTichTocDo:
                                f"{self._diem_nghen['so_diem_nghen']})")
         ket_qua["ghi_chu"] = "; ".join(ghi_chu) if ghi_chu else "khong co"
         return ket_qua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
     
+    def khoa_ten_tuyen(self, ten: object) -> object:
+        """Khoa gop ten tam thoi cho bang tuyen duong (khong sua du lieu, khong thuoc lam sach).
+
+        Thu tu: Unicode NFC, thay tung cap ky tu, bo tien to dau tien khop o dau ten, gop khoang
+        trang thua; quy tac doc tu phan_tich.tuyen_duong.gop_ten.
+
+        Tham so:
+            ten: mot o ten duong.
+
+        Tra ve:
+            Chuoi khoa, hoac None neu o thieu hay rong. Ten chi gom tien to duoc giu nguyen.
+        """
+        if not isinstance(ten, str):
+            return None
+        quy_tac = self._tham_so["tuyen_duong"]["gop_ten"]
+        chuoi = " ".join(unicodedata.normalize("NFC", ten).split())
+        for cu, moi in quy_tac["thay_ky_tu"]:
+            chuoi = chuoi.replace(unicodedata.normalize("NFC", cu),
+                                  unicodedata.normalize("NFC", moi))
+        for tien_to in quy_tac["bo_tien_to"]:
+            tien_to = unicodedata.normalize("NFC", tien_to)
+            if chuoi.startswith(tien_to) and len(chuoi) > len(tien_to):
+                chuoi = chuoi[len(tien_to):]
+                break
+        return " ".join(chuoi.split()) or None
+
+    def thong_ke_tuyen_duong(self) -> pd.DataFrame:
+        """Tong hop theo ten duong (gop doan cung khoa ten tam thoi) va lay Top tuyen.
+
+        Khoa gop la khoa_ten_tuyen(street_name), tinh rieng trong phuong thuc nay; cot ten trong
+        du lieu va thong_ke_lam_sach khong bi thay doi.
+
+        Chi giu ten co so_lan_do >= phan_tich.tuyen_duong.so_ban_ghi_toi_thieu va so_doan >=
+        phan_tich.tuyen_duong.so_doan_toi_thieu; xep giam theo ty le ban ghi un tac (hoa thi
+        theo ten tang dan) va lay toi da phan_tich.tuyen_duong.so_tuyen dong. Ty le tinh tren ban
+        ghi nen doan duoc do nhieu co trong so lon hon.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            Bang moi dong mot ten: ten_duong, so_lan_do, so_lan_un_tac, ty_le_ban_ghi_un_tac_pt
+            (% ban ghi, lam tron 2 chu so), so_doan (so segment_id khac nhau), so_ngay (so ngay
+            khac nhau co du lieu). Bang rong (du cot) neu khong ten nao dat nguong.
+        """
+        nguong = self._tham_so["tuyen_duong"]
+        khoa = self._df[self._tham_so["cot_ten_duong"]].map(self.khoa_ten_tuyen)
+        nhom = self._df.groupby(khoa.rename("ten_duong"), sort=True)
+        bang = pd.DataFrame({
+            "so_lan_do": nhom.size(),
+            "so_lan_un_tac": nhom["la_un_tac"].sum().astype(int),
+            "so_doan": nhom[self._tham_so["cot_doan_duong"]].nunique(),
+            "so_ngay": nhom["ngay"].nunique(),
+        })
+        bang["ty_le_ban_ghi_un_tac_pt"] = bang["so_lan_un_tac"] / bang["so_lan_do"] * 100
+        bang = bang[(bang["so_lan_do"] >= nguong["so_ban_ghi_toi_thieu"])
+                    & (bang["so_doan"] >= nguong["so_doan_toi_thieu"])]
+        bang = bang.rename_axis("ten_duong").reset_index()
+        bang = bang.sort_values(["ty_le_ban_ghi_un_tac_pt", "ten_duong"],
+                                ascending=[False, True], kind="stable")
+        cot = ["ten_duong", "so_lan_do", "so_lan_un_tac", "ty_le_ban_ghi_un_tac_pt", "so_doan",
+               "so_ngay"]
+        return bang[cot].head(nguong["so_tuyen"]).round(2).reset_index(drop=True)
