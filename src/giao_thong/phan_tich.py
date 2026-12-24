@@ -210,3 +210,65 @@ class PhanTichTocDo:
         ket_qua["un_tac_cao_nhat"] = _gia_tri_python(un_tac[cot])
         ket_qua["ty_le_un_tac_cao_nhat_pt"] = _so(un_tac[cot_tl])
         return ket_qua
+# --------------------------------------------------------------- diem nghen
+
+    def thong_ke_doan(self) -> pd.DataFrame:
+        """Thong ke tung doan duong va xep hang diem nghen.
+
+        Ngay hoac khung gio khong co lan do KHONG duoc coi la khong un tac: moi ty le chi tinh
+        tren nhung ngay / o (ngay x gio) co quan sat. Mot ngay duoc tinh la 'co un tac' neu co it
+        nhat mot lan do < nguong, nen doan duoc do day dac hon de co ngay un tac hon.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            Bang moi dong mot doan (sap theo hang roi ma doan): ma doan, ten, cap, loai, so lan
+            do, so ngay, so khung gio, so o ngay-gio, so lan/ngay/o co un tac va cac ty le (%),
+            ty le ban ghi co toc do 'dang nghi' (0, 1 km/h), trung vi toc do, du_mau, ly_do,
+            hang (1..n cho doan du mau co it nhat mot ngay un tac, None cho doan con lai).
+        """
+        t = self._tham_so
+        cot_doan = t["cot_doan_duong"]
+        df = self._df.sort_values([cot_doan, self._cot_tg], kind="stable")
+        nhom = df.groupby(cot_doan, sort=True)
+        bang = pd.DataFrame({
+            "ten_duong": nhom[t["cot_ten_duong"]].first(),
+            "cap_duong": nhom[t["cot_cap_duong"]].first(),
+            "loai_duong": nhom[t["cot_loai_duong"]].first(),
+            "so_lan_do": nhom.size(),
+            "so_ngay": nhom["ngay"].nunique(),
+            "so_khung_gio": nhom["gio"].nunique(),
+            "so_o_ngay_gio": df.drop_duplicates([cot_doan, "ngay", "gio"]).groupby(
+                cot_doan).size(),
+            "so_lan_un_tac": nhom["la_un_tac"].sum().astype(int),
+            "toc_do_trung_vi": nhom[t["cot_toc_do"]].median(),
+        })
+        un_tac = df[df["la_un_tac"]]
+        bang["so_ngay_co_un_tac"] = un_tac.groupby(cot_doan)["ngay"].nunique().reindex(
+            bang.index, fill_value=0)
+        bang["so_o_co_un_tac"] = un_tac.drop_duplicates([cot_doan, "ngay", "gio"]).groupby(
+            cot_doan).size().reindex(bang.index, fill_value=0)
+        bang["ty_le_ban_ghi_un_tac_pt"] = bang["so_lan_un_tac"] / bang["so_lan_do"] * 100
+        la_dang_nghi = df[t["cot_toc_do"]].isin(t["toc_do_dang_nghi"])
+        bang["ty_le_toc_do_dang_nghi_pt"] = (
+            la_dang_nghi.groupby(df[cot_doan]).mean().reindex(bang.index) * 100)
+        bang["ty_le_ngay_un_tac_pt"] = bang["so_ngay_co_un_tac"] / bang["so_ngay"] * 100
+        bang["ty_le_o_un_tac_pt"] = bang["so_o_co_un_tac"] / bang["so_o_ngay_gio"] * 100
+        nguong = self._diem_nghen
+        dieu_kien = (("so_lan_do", "so_lan_do_toi_thieu"), ("so_ngay", "so_ngay_toi_thieu"),
+                     ("so_khung_gio", "so_khung_gio_toi_thieu"))
+        cac_phan = [np.where(bang[ten] < nguong[khoa],
+                             ten + " " + bang[ten].astype(str) + f" < {nguong[khoa]}", "")
+                    for ten, khoa in dieu_kien]
+        bang["ly_do"] = ["; ".join(p for p in bo if p) for bo in zip(*cac_phan)]
+        bang["du_mau"] = bang["ly_do"] == ""
+        bang = bang.rename_axis(cot_doan).reset_index()
+        thu_tu = [c for c, _ in nguong["thu_tu_xep_hang"]] + [cot_doan]
+        tang_dan = [h == "tang" for _, h in nguong["thu_tu_xep_hang"]] + [True]
+        ung_vien = bang[bang["du_mau"] & (bang["so_ngay_co_un_tac"] > 0)]
+        ung_vien = ung_vien.sort_values(thu_tu, ascending=tang_dan, kind="stable")
+        bang["hang"] = pd.Series(range(1, len(ung_vien) + 1), index=ung_vien.index,
+                                 dtype="Int64").reindex(bang.index)
+        return bang.sort_values(["hang", cot_doan], kind="stable",
+                                na_position="last").reset_index(drop=True)
