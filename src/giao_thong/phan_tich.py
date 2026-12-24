@@ -352,6 +352,108 @@ class PhanTichTocDo:
         return ket_qua
 
 
+    # ---------------------------------------------------- mo ta do phu mau
+
+    def bang_mat_can_doi(self) -> pd.DataFrame:
+        """Mo ta muc mat can doi mau theo gio va theo ngay.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            Bang cot: nhom (gio / ngay), gia_tri, so_ban_ghi, ty_trong_pt, so_doan_duong, so_ngay,
+            trung_vi_ban_ghi_moi_doan, trung_vi_khoang_cach_giay, ty_le_un_tac_pt (% ban ghi).
+        """
+        cot_doan = self._tham_so["cot_doan_duong"]
+        bang = self._df.sort_values([cot_doan, self._cot_tg], kind="stable")
+        thoi_gian = pd.to_datetime(bang[self._cot_tg])
+        khoang_cach = thoi_gian.diff().dt.total_seconds().where(
+            bang[cot_doan].eq(bang[cot_doan].shift()))
+        bang = bang.assign(_khoang_cach=khoang_cach)
+        ket_qua = []
+        for ten in ("gio", "ngay"):
+            nhom = bang.groupby(ten)
+            mot = pd.DataFrame({
+                "so_ban_ghi": nhom.size(),
+                "so_doan_duong": nhom[cot_doan].nunique(),
+                "so_ngay": nhom["ngay"].nunique(),
+                "trung_vi_ban_ghi_moi_doan": bang.groupby([ten, cot_doan]).size()
+                .groupby(level=0).median(),
+                "trung_vi_khoang_cach_giay": nhom["_khoang_cach"].median(),
+                "ty_le_un_tac_pt": nhom["la_un_tac"].mean() * 100,
+            })
+            if ten == "gio":
+                mot = mot.reindex(range(24))
+                mot[["so_ban_ghi", "so_doan_duong", "so_ngay"]] = mot[
+                    ["so_ban_ghi", "so_doan_duong", "so_ngay"]].fillna(0)
+            mot["ty_trong_pt"] = mot["so_ban_ghi"] / len(self._df) * 100
+            ket_qua.append(mot.rename_axis("gia_tri").reset_index().assign(nhom=ten))
+        bang = pd.concat(ket_qua, ignore_index=True)
+        bang[["so_ban_ghi", "so_doan_duong", "so_ngay"]] = bang[
+            ["so_ban_ghi", "so_doan_duong", "so_ngay"]].astype(int)
+        return bang[["nhom", "gia_tri", "so_ban_ghi", "ty_trong_pt", "so_doan_duong", "so_ngay",
+                     "trung_vi_ban_ghi_moi_doan", "trung_vi_khoang_cach_giay",
+                     "ty_le_un_tac_pt"]].round(2)
+
+    def phan_bo_do_phu_doan(self) -> pd.DataFrame:
+        """Phan bo do phu cua cac doan (co so chon nguong du mau diem nghen).
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            Bang cot: chi_so, p25, p50, p75, p90, p99, lon_nhat cho so lan do, so ngay, so khung
+            gio, so o ngay-gio; kem cac dong so doan dat tung nguong.
+        """
+        doan = self.thong_ke_doan()
+        dong = []
+        for cot in ("so_lan_do", "so_ngay", "so_khung_gio", "so_o_ngay_gio"):
+            q = doan[cot].quantile([0.25, 0.5, 0.75, 0.9, 0.99])
+            dong.append({"chi_so": cot, "p25": q[0.25], "p50": q[0.5], "p75": q[0.75],
+                         "p90": q[0.9], "p99": q[0.99], "lon_nhat": doan[cot].max()})
+        n = self._diem_nghen
+        for ten, dat in (
+                ("so_doan_dat_so_lan_do", doan["so_lan_do"] >= n["so_lan_do_toi_thieu"]),
+                ("so_doan_dat_so_ngay", doan["so_ngay"] >= n["so_ngay_toi_thieu"]),
+                ("so_doan_dat_so_khung_gio", doan["so_khung_gio"] >= n["so_khung_gio_toi_thieu"]),
+                ("so_doan_du_mau", doan["du_mau"]),
+                ("so_doan_du_mau_co_ngay_un_tac", doan["hang"].notna())):
+            dong.append({"chi_so": ten, "lon_nhat": int(dat.sum())})
+        return pd.DataFrame(dong).round(2)
+
+    def kiem_tra_ngay_chi_phoi(self) -> pd.DataFrame:
+        """Kiem tra mo ta: ket luan co doi khi tach ngay co nhieu ban ghi nhat khong.
+
+        Ngay chi phoi xac dinh tu du lieu; khong xoa dong nao khoi du lieu chinh.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            Bang cot: tap, ngay, so_ban_ghi, ty_trong_ban_ghi_pt, cap/loai cham nhat va un tac cao
+            nhat, so_doan_du_mau_diem_nghen, so_diem_nghen, giao_diem_nghen_voi_toan_bo.
+        """
+        ngay_chi_phoi = self._df["ngay"].value_counts().sort_index().idxmax()
+        la_ngay = (self._df["ngay"] == ngay_chi_phoi).to_numpy()
+        top_toan_bo = set(self.diem_nghen()[self._tham_so["cot_doan_duong"]])
+        dong = []
+        for tap, chon in (("toan_bo", np.ones(len(self._df), dtype=bool)),
+                          ("bo_ngay_chi_phoi", ~la_ngay), ("chi_ngay_chi_phoi", la_ngay)):
+            con = self._df[chon]
+            mot: dict[str, object] = {"tap": tap, "ngay": ngay_chi_phoi, "so_ban_ghi": len(con),
+                                      "ty_trong_ban_ghi_pt": _so(len(con) / len(self._df) * 100)}
+            if con.empty:
+                dong.append(mot)
+                continue
+            phan_tich = PhanTichTocDo(con, self._cau_hinh)
+            tra_loi = phan_tich.tra_loi_cau_hoi()
+            top = set(phan_tich.diem_nghen()[self._tham_so["cot_doan_duong"]])
+            mot.update({k: tra_loi[k] for k in (
+                "cap_cham_nhat", "cap_un_tac_cao_nhat", "loai_cham_nhat", "loai_un_tac_cao_nhat",
+                "so_doan_du_mau_diem_nghen", "so_diem_nghen")})
+            mot["giao_diem_nghen_voi_toan_bo"] = len(top & top_toan_bo)
+            dong.append(mot)
+        return pd.DataFrame(dong, dtype=object)
 
 
 
@@ -518,3 +620,256 @@ class PhanTichTocDo:
         cot = ["ten_duong", "so_lan_do", "so_lan_un_tac", "ty_le_ban_ghi_un_tac_pt", "so_doan",
                "so_ngay"]
         return bang[cot].head(nguong["so_tuyen"]).round(2).reset_index(drop=True)
+
+
+
+
+
+
+
+
+
+
+
+
+class PhanTichDoNhay:
+    """So sanh ket qua giua kich ban chinh (da loai chuoi lap nghi van) va kich ban giu toan bo."""
+
+    def __init__(self, chinh: pd.DataFrame, giu_toan_bo: pd.DataFrame, cau_hinh: CauHinh) -> None:
+        """Tao hai doi tuong phan tich (cung nguong du mau).
+
+        Tham so:
+            chinh: du lieu sach da loai chuoi lap (khong bi sua).
+            giu_toan_bo: du lieu sach chua loai chuoi lap (khong bi sua).
+            cau_hinh: cau hinh du an.
+
+        Tra ve:
+            None.
+        """
+        self._cot_doan = cau_hinh["phan_tich"]["cot_doan_duong"]
+        self._tham_so = cau_hinh["phan_tich"]
+        self.chinh = PhanTichTocDo(chinh, cau_hinh)
+        self.giu_toan_bo = PhanTichTocDo(giu_toan_bo, cau_hinh)
+
+    def bang_so_sanh_nhom(self) -> pd.DataFrame:
+        """So sanh tung cap duong va loai duong giua hai kich ban.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            Bang cot: theo (cot nhom), nhom, so_ban_ghi va trung vi (km/h), ty le un tac (%),
+            du_mau cua tung kich ban, chenh_lech_trung_vi_kmh, chenh_lech_ty_le_diem_pt
+            (chinh - giu_toan_bo; None neu mot ben khong co nhom).
+        """
+        dong = []
+        for cot in (self._tham_so["cot_cap_duong"], self._tham_so["cot_loai_duong"]):
+            a = self.chinh.thong_ke_nhom(cot).set_index(cot)
+            b = self.giu_toan_bo.thong_ke_nhom(cot).set_index(cot)
+            for nhom in sorted(set(a.index) | set(b.index), key=str):
+                mot: dict[str, object] = {"theo": cot, "nhom": _gia_tri_python(nhom)}
+                for ten, bang in (("chinh", a), ("giu_toan_bo", b)):
+                    co = nhom in bang.index
+                    mot[f"so_ban_ghi_{ten}"] = int(bang.loc[nhom, "so_ban_ghi"]) if co else 0
+                    mot[f"trung_vi_{ten}_kmh"] = (_so(bang.loc[nhom, "toc_do_trung_vi"])
+                                                  if co else None)
+                    mot[f"ty_le_un_tac_{ten}_pt"] = (_so(bang.loc[nhom, "ty_le_un_tac_pt"])
+                                                     if co else None)
+                    mot[f"du_mau_{ten}"] = bool(bang.loc[nhom, "du_mau"]) if co else False
+                co_ca_hai = nhom in a.index and nhom in b.index
+                mot["chenh_lech_trung_vi_kmh"] = (_so(a.loc[nhom, "toc_do_trung_vi"]
+                                                      - b.loc[nhom, "toc_do_trung_vi"])
+                                                  if co_ca_hai else None)
+                mot["chenh_lech_ty_le_diem_pt"] = (_so(a.loc[nhom, "ty_le_un_tac_pt"]
+                                                       - b.loc[nhom, "ty_le_un_tac_pt"])
+                                                   if co_ca_hai else None)
+                dong.append(mot)
+        return pd.DataFrame(dong, dtype=object)
+
+    def bang_so_sanh_diem_nghen(self) -> pd.DataFrame:
+        """So sanh cac doan nam trong danh sach diem nghen cua it nhat mot kich ban.
+
+        Phan biet doan khong con du mau voi doan doi thu hang.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            Bang cot: ma doan, ten_duong, hang/du_mau/ty le ngay un tac (%)/ty le ban ghi un tac
+            (%) cua tung kich ban, trong_top_chinh, trong_top_giu_toan_bo, tinh_trang.
+        """
+        a = self.chinh.thong_ke_doan().set_index(self._cot_doan)
+        b = self.giu_toan_bo.thong_ke_doan().set_index(self._cot_doan)
+        top_a = set(self.chinh.diem_nghen()[self._cot_doan])
+        top_b = set(self.giu_toan_bo.diem_nghen()[self._cot_doan])
+        dong = []
+        for ma in sorted(top_a | top_b):
+            mot: dict[str, object] = {self._cot_doan: int(ma),
+                                      "ten_duong": (a if ma in a.index else b).loc[ma, "ten_duong"]}
+            for ten, bang in (("chinh", a), ("giu_toan_bo", b)):
+                co = ma in bang.index
+                hang = bang.loc[ma, "hang"] if co else pd.NA
+                mot[f"hang_{ten}"] = None if pd.isna(hang) else int(hang)
+                mot[f"du_mau_{ten}"] = bool(bang.loc[ma, "du_mau"]) if co else False
+                mot[f"ty_le_ngay_un_tac_{ten}_pt"] = (_so(bang.loc[ma, "ty_le_ngay_un_tac_pt"])
+                                                      if co else None)
+                mot[f"ty_le_ban_ghi_un_tac_{ten}_pt"] = (
+                    _so(bang.loc[ma, "ty_le_ban_ghi_un_tac_pt"]) if co else None)
+            mot["trong_top_chinh"] = ma in top_a
+            mot["trong_top_giu_toan_bo"] = ma in top_b
+            if mot["trong_top_chinh"] and mot["trong_top_giu_toan_bo"]:
+                tinh_trang = ("giu_nguyen_hang" if mot["hang_chinh"] == mot["hang_giu_toan_bo"]
+                              else "doi_hang")
+            elif not mot["du_mau_chinh"]:
+                tinh_trang = "khong_con_du_mau_o_kich_ban_chinh"
+            elif not mot["du_mau_giu_toan_bo"]:
+                tinh_trang = "khong_du_mau_o_kich_ban_giu_toan_bo"
+            else:
+                tinh_trang = "ra_ngoai_top" if not mot["trong_top_chinh"] else "vao_top"
+            mot["tinh_trang"] = tinh_trang
+            dong.append(mot)
+        return pd.DataFrame(dong, dtype=object)
+
+    def tom_tat(self) -> dict[str, object]:
+        """Chi so tong hop do on dinh cua danh sach diem nghen giua hai kich ban.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            Tu dien: so doan du mau moi kich ban, so doan du mau chung, so diem nghen moi kich ban,
+            so doan giao nhau, ty le giao (% tren danh sach ngan hon; None neu mot danh sach rong).
+        """
+        a = self.chinh.thong_ke_doan()
+        b = self.giu_toan_bo.thong_ke_doan()
+        du_a = set(a.loc[a["du_mau"], self._cot_doan])
+        du_b = set(b.loc[b["du_mau"], self._cot_doan])
+        top_a = set(self.chinh.diem_nghen()[self._cot_doan])
+        top_b = set(self.giu_toan_bo.diem_nghen()[self._cot_doan])
+        ngan_hon = min(len(top_a), len(top_b))
+        return {
+            "so_doan_du_mau_chinh": len(du_a), "so_doan_du_mau_giu_toan_bo": len(du_b),
+            "so_doan_du_mau_chung": len(du_a & du_b),
+            "so_diem_nghen_chinh": len(top_a), "so_diem_nghen_giu_toan_bo": len(top_b),
+            "so_diem_nghen_giao_nhau": len(top_a & top_b),
+            "ty_le_giao_diem_nghen_pt": (_so(len(top_a & top_b) / ngan_hon * 100)
+                                         if ngan_hon else None),
+        }
+
+
+class DoNhayNguongChuoi:
+    """Do nhay cua ket luan theo luoi nguong chuoi lap.
+
+    Voi moi to hop trong 'nghi_van_lap.luoi_khao_sat', loc chuoi nghi van tren CUNG tap sach
+    truoc loc (khong loc chong) roi tinh lai cac ket luan cua ba ve cau hoi. Tim chuoi chi chay
+    mot lan cho moi khoang cach. Hai dong tham chieu: 'khong_loc' va 'bo_moi_v1' (cuc doan).
+    """
+
+    def __init__(self, truoc_loc: pd.DataFrame, cau_hinh: CauHinh) -> None:
+        """Tao bo phan tich do nhay.
+
+        Tham so:
+            truoc_loc: bang sach chua loai chuoi lap (khong bi sua).
+            cau_hinh: cau hinh du an.
+
+        Tra ve:
+            None.
+        """
+        self._df = truoc_loc
+        self._cau_hinh = cau_hinh
+        self._buoc = LoaiChuoiGiaTriLap(cau_hinh)
+
+    def _dong(self, thong_tin: dict[str, object], con_lai: pd.DataFrame) -> dict[str, object]:
+        """Tinh mot dong ket qua; bang rong thi chi so la None kem ghi chu."""
+        khoa = ["toc_do_trung_vi_chung_kmh", "ty_le_un_tac_chung_pt", "cap_cham_nhat",
+                "cap_un_tac_cao_nhat", "loai_cham_nhat", "loai_un_tac_cao_nhat",
+                "so_doan_du_mau_diem_nghen", "so_diem_nghen", "diem_nghen_ma_doan"]
+        dong = {**thong_tin, "so_dong_con_lai": len(con_lai),
+                "ty_le_dong_loai_pt": _so((len(self._df) - len(con_lai)) / len(self._df) * 100)}
+        if con_lai.empty:
+            return {**dong, **{k: None for k in khoa}, "ghi_chu": "khong con du lieu sau khi loc"}
+        tra_loi = PhanTichTocDo(con_lai, self._cau_hinh).tra_loi_cau_hoi()
+        return {**dong, **{k: tra_loi[k] for k in khoa}, "ghi_chu": tra_loi["ghi_chu"]}
+
+    def bang_ket_qua(self) -> pd.DataFrame:
+        """Lap bang ket qua cho moi to hop nguong va hai dong tham chieu.
+
+        Cot giao_diem_nghen_voi_quy_tac_chinh dem so doan chung voi danh sach diem nghen cua
+        quy tac chinh.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            Bang, moi dong mot kich ban; la_quy_tac_chon danh dau quy tac chinh.
+        """
+        tham_so = self._cau_hinh["nghi_van_lap"]
+        cot_v = self._cau_hinh["phan_tich"]["cot_toc_do"]
+        rong = {"khoang_cach_giay": None, "thoi_luong_phut": None, "so_thoi_diem": None,
+                "la_quy_tac_chon": False, "so_chuoi_loai": 0, "so_dong_loai": 0,
+                "so_chuoi_toc_do_khac_dat": None}
+        dong = [self._dong({"kich_ban": "khong_loc", **rong}, self._df)]
+        for khoang_cach in tham_so["luoi_khao_sat"]["khoang_cach_giay"]:
+            ma, chuoi, _ = self._buoc.tim_chuoi(self._df, khoang_cach)
+            la_khac = chuoi["toc_do"] != tham_so["toc_do"]
+            for thoi_luong in tham_so["luoi_khao_sat"]["thoi_luong_phut"]:
+                for so_thoi_diem in tham_so["luoi_khao_sat"]["so_thoi_diem"]:
+                    nghi_van = self._buoc.la_chuoi_nghi_van(chuoi, thoi_luong, so_thoi_diem)
+                    dat_khac = ((chuoi["thoi_luong"] >= pd.Timedelta(minutes=thoi_luong))
+                                & (chuoi["so_thoi_diem"] >= so_thoi_diem) & la_khac)
+                    bi_loai = np.isin(ma, chuoi.index[nghi_van].to_numpy())
+                    dong.append(self._dong({
+                        "kich_ban": "loc_chuoi", "khoang_cach_giay": khoang_cach,
+                        "thoi_luong_phut": thoi_luong, "so_thoi_diem": so_thoi_diem,
+                        "la_quy_tac_chon": bool(
+                            khoang_cach == tham_so["khoang_cach_toi_da_giay"]
+                            and thoi_luong == tham_so["thoi_luong_toi_thieu_phut"]
+                            and so_thoi_diem == tham_so["so_thoi_diem_toi_thieu"]),
+                        "so_chuoi_loai": int(nghi_van.sum()), "so_dong_loai": int(bi_loai.sum()),
+                        "so_chuoi_toc_do_khac_dat": int(dat_khac.sum()),
+                    }, self._df[~bi_loai]))
+        bo_moi = self._df[self._df[cot_v] != tham_so["toc_do"]]
+        dong.append(self._dong({**rong, "kich_ban": "bo_moi_v1",
+                                "so_dong_loai": len(self._df) - len(bo_moi)}, bo_moi))
+        bang = pd.DataFrame(dong, dtype=object)
+        chinh = bang[bang["la_quy_tac_chon"].astype(bool)]
+        tap_chinh = (set(str(chinh.iloc[0]["diem_nghen_ma_doan"] or "").split(";")) - {""}
+                     if len(chinh) else set())
+        bang["giao_diem_nghen_voi_quy_tac_chinh"] = [
+            None if m is None or not tap_chinh else len((set(str(m).split(";")) - {""}) & tap_chinh)
+            for m in bang["diem_nghen_ma_doan"]]
+        return bang
+
+
+def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
+    """Tong hop so lieu theo cac cot duoc chi dinh.
+
+    Tham so:
+        df: bang du lieu da lam sach.
+        theo: danh sach ten cot dung de nhom.
+
+    Tra ve:
+        Bang moi, moi dong la mot nhom, kem cac cot thong ke mo ta (so ban ghi, so doan, so ngay,
+        trung binh, trung vi, Q1, Q3, do lech chuan, ty le ban ghi un tac %).
+
+    Ngoai le:
+        ThieuCotError: khi mot ten cot trong `theo` khong co trong df.
+        DuLieuRongError: khi df khong co dong nao.
+    """
+    return PhanTichTocDo(df, CauHinh.mac_dinh()).tong_hop(theo)
+
+
+def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
+    """Tra loi cau hoi: toc do va ty le un tac theo cap/loai duong, cac diem nghen thuong xuyen.
+
+    Tham so:
+        df: bang du lieu da lam sach.
+
+    Tra ve:
+        Tu dien phang {ten chi so: gia tri}; chi so khong xac dinh la None, ly do o 'ghi_chu'.
+
+    Ngoai le:
+        DuLieuRongError: khi df khong co dong nao.
+        ThieuCotError: khi df thieu cot can cho phan tich.
+    """
+    return PhanTichTocDo(df, CauHinh.mac_dinh()).tra_loi_cau_hoi()
