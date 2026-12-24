@@ -290,3 +290,64 @@ class PhanTichTocDo:
         """Lay cac doan co hang tu 1 den so_diem_nghen trong bang thong_ke_doan."""
         hang = bang["hang"].astype("Float64").fillna(np.inf)
         return bang[(hang <= self._diem_nghen["so_diem_nghen"]).to_numpy()].reset_index(drop=True)
+
+    # --------------------------------------------------------------- tra loi
+
+    def tra_loi_cau_hoi(self) -> dict[str, object]:
+        """Tra loi ba ve cua cau hoi bang so lieu; chi so khong xac dinh la None kem ly do.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            Tu dien phang (so hoac chuoi hoac None): so lieu chung; cap duong cham nhat va un tac
+            cao nhat (trong so ban ghi va trong so doan); loai duong tuong tu; diem nghen (so doan
+            du mau, so diem nghen, danh sach ma doan, doan hang 1); ghi_chu.
+        """
+        nhat_ky.info("Tra loi cau hoi tren %r", self)
+        t = self._tham_so
+        ghi_chu: list[str] = []
+        ket_qua: dict[str, object] = {
+            "so_ban_ghi": len(self._df),
+            "so_doan": int(self._df[t["cot_doan_duong"]].nunique()),
+            "toc_do_trung_vi_chung_kmh": _so(self._df[t["cot_toc_do"]].median()),
+            "ty_le_un_tac_chung_pt": _so(self._df["la_un_tac"].mean() * 100),
+        }
+        for ten, cot in (("cap", t["cot_cap_duong"]), ("loai", t["cot_loai_duong"])):
+            ban_ghi = self.xep_hang_nhom(cot)
+            theo_doan = self.xep_hang_nhom(cot, theo_doan=True)
+            ket_qua.update({
+                f"{ten}_cham_nhat": ban_ghi["cham_nhat"],
+                f"toc_do_trung_vi_{ten}_cham_nhat_kmh": ban_ghi["trung_vi_cham_nhat_kmh"],
+                f"{ten}_un_tac_cao_nhat": ban_ghi["un_tac_cao_nhat"],
+                f"ty_le_un_tac_{ten}_cao_nhat_pt": ban_ghi["ty_le_un_tac_cao_nhat_pt"],
+                f"{ten}_cham_nhat_theo_doan": theo_doan["cham_nhat"],
+                f"{ten}_un_tac_cao_nhat_theo_doan": theo_doan["un_tac_cao_nhat"],
+                f"so_{ten}_du_mau_xep_hang": ban_ghi["so_nhom_xep_hang"],
+            })
+            ghi_chu += [ly_do for ly_do in (ban_ghi["ly_do"], theo_doan["ly_do"]) if ly_do]
+        doan = self.thong_ke_doan()
+        top = self._loc_top(doan)
+        ket_qua.update({
+            "so_doan_du_mau_diem_nghen": int(doan["du_mau"].sum()),
+            "so_diem_nghen": len(top),
+            "diem_nghen_ma_doan": ";".join(str(int(m)) for m in top[t["cot_doan_duong"]]),
+            "diem_nghen_1_ma_doan": None, "diem_nghen_1_ten_duong": None,
+            "diem_nghen_1_ty_le_ngay_un_tac_pt": None, "diem_nghen_1_so_ngay": None,
+        })
+        if top.empty:
+            ghi_chu.append("khong co doan du mau nao co ngay un tac; khong xac dinh diem nghen")
+        else:
+            dau = top.iloc[0]
+            ket_qua.update({
+                "diem_nghen_1_ma_doan": int(dau[t["cot_doan_duong"]]),
+                "diem_nghen_1_ten_duong": str(dau["ten_duong"]),
+                "diem_nghen_1_ty_le_ngay_un_tac_pt": _so(dau["ty_le_ngay_un_tac_pt"]),
+                "diem_nghen_1_so_ngay": int(dau["so_ngay"]),
+            })
+            if len(top) < self._diem_nghen["so_diem_nghen"]:
+                ghi_chu.append(f"chi {len(top)} doan du mau co ngay un tac (it hon "
+                               f"{self._diem_nghen['so_diem_nghen']})")
+        ket_qua["ghi_chu"] = "; ".join(ghi_chu) if ghi_chu else "khong co"
+        return ket_qua
+    
