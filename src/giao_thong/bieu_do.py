@@ -142,3 +142,55 @@ class BieuDo(ABC):
             Ten lop va ten tep PNG.
         """
         return f"{type(self).__name__}('{self.ten_tep}')"
+
+
+class HinhNhom(BieuDo):
+    """Lop chung cho hinh so sanh theo nhom (cap duong / loai duong): hai khung van toc va un tac.
+
+    Nhom duoc xep hang to mau chinh (van toc xanh, un tac cam); nhom thieu mau hoac chi mo ta to
+    mau xam o ca hai khung.
+    """
+
+    luoi = "y"
+
+    def __init__(self, ten_tep: str, cau_hinh: CauHinh, phan_tich: PhanTichTocDo,
+                 cot: str) -> None:
+        """Tao bieu do so sanh theo mot cot nhom.
+
+        Tham so:
+            ten_tep: ten tep PNG.
+            cau_hinh: cau hinh du an.
+            phan_tich: doi tuong PhanTichTocDo da nap du lieu sach.
+            cot: ten cot nhom (cap duong hoac loai duong).
+
+        Tra ve:
+            None.
+        """
+        super().__init__(ten_tep, cau_hinh)
+        self._phan_tich = phan_tich
+        self._cot = cot
+        self._bang = phan_tich.thong_ke_nhom(cot)
+
+    def _mau_nhom(self, mau: str) -> list[str]:
+        """Mau tung nhom: nhom duoc xep hang dung mau cho truoc, nhom con lai mau xam."""
+        return [mau if x else self._kieu["mau_phu"] for x in self._bang["duoc_xep_hang"]]
+
+    def _chu_thich_xam(self, truc: Axes) -> None:
+        """Them chu giai mau xam khi co nhom khong duoc xep hang."""
+        if not self._bang["duoc_xep_hang"].all():
+            truc.legend(handles=[Patch(color=self._kieu["mau_phu"],
+                                       label="Thiếu mẫu hoặc chỉ mô tả (không xếp hạng)")],
+                        frameon=False, loc="lower right")
+
+    def _ghi_chu_duoi(self, hinh: Figure) -> None:
+        """Ghi chu dieu kien du mau (doc tu YAML) va quy uoc un tac duoi hinh."""
+        nhom = self._cau_hinh["phan_tich"]["nhom_du_mau"]
+        chi_mo_ta = ", ".join(nhom["nhom_khong_xep_hang"])
+        hinh.supxlabel(
+            f"Ùn tắc: velocity < {self._phan_tich.nguong_un_tac:g} km/h (đúng "
+            f"{self._phan_tich.nguong_un_tac:g} km/h không tính); tỷ lệ tính trên bản ghi đo, "
+            "không phải thời gian. n = số bản ghi.\n"
+            f"Đủ mẫu để xếp hạng: ≥ {so_vn(nhom['so_ban_ghi_toi_thieu'])} bản ghi, ≥ "
+            f"{nhom['so_doan_toi_thieu']} đoạn, ≥ {nhom['so_ngay_toi_thieu']} ngày"
+            + (f"; nhóm '{chi_mo_ta}' chỉ mô tả." if chi_mo_ta else "."), fontsize=10)
+        
