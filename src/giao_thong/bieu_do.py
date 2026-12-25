@@ -272,3 +272,64 @@ class HinhLoaiDuong(HinhNhom):
         self._chu_thich_xam(phai)
         hinh.suptitle("Vận tốc và tỷ lệ ùn tắc theo loại đường")
         self._ghi_chu_duoi(hinh)
+
+class HinhDiemNghen(BieuDo):
+    """Thanh ngang ty le ngay co un tac cua cac doan diem nghen, theo thu hang theo doan."""
+
+    kich_thuoc = (11.0, 6.4)
+    luoi = "x"
+
+    def __init__(self, ten_tep: str, cau_hinh: CauHinh, phan_tich: PhanTichTocDo) -> None:
+        """Tao bieu do diem nghen.
+
+        Tham so:
+            ten_tep: ten tep PNG.
+            cau_hinh: cau hinh du an.
+            phan_tich: doi tuong PhanTichTocDo da nap du lieu sach.
+
+        Tra ve:
+            None.
+        """
+        super().__init__(ten_tep, cau_hinh)
+        self._phan_tich = phan_tich
+
+    def ve(self, hinh: Figure) -> None:
+        """Ve ty le ngay co un tac cua Top diem nghen theo cot hang (hang 1 o tren cung).
+
+        Khong hien so lieu theo ban ghi. Nhan tren thanh: ty le ngay va so ngay co un tac /
+        so ngay quan sat; chu thich duoi hinh doc nguong do phu tu muc 'diem_nghen'.
+
+        Tham so:
+            hinh: doi tuong Figure rong.
+
+        Tra ve:
+            None.
+        """
+        truc = hinh.subplots()
+        top = self._phan_tich.diem_nghen().sort_values("hang").iloc[::-1]
+        cot_doan = self._cau_hinh["phan_tich"]["cot_doan_duong"]
+        nguong = self._cau_hinh["diem_nghen"]
+        if top.empty:
+            self._thong_bao(truc, "Không có đoạn đủ mẫu nào có ngày ùn tắc")
+        else:
+            nhan = [f"{int(h)}. {t} (ID {int(m)})"
+                    for h, t, m in zip(top["hang"], top["ten_duong"], top[cot_doan])]
+            thanh = truc.barh(nhan, top["ty_le_ngay_un_tac_pt"], height=0.6,
+                              color=self._kieu["mau"][1])
+            self._ghi_gia_tri(truc, thanh, [
+                f"{v:.1f}%".replace(".", ",") + f" ({int(c)}/{int(n)} ngày)"
+                for v, c, n in zip(top["ty_le_ngay_un_tac_pt"], top["so_ngay_co_un_tac"],
+                                   top["so_ngay"])], ngang=True)
+        truc.set_xlim(0, 135)
+        truc.set_xticks(range(0, 101, 20))
+        truc.set_xlabel("Tỷ lệ ngày có ùn tắc (%)")
+        truc.set_ylabel("Đoạn đường (hạng. tên, segment_id)")
+        hinh.suptitle(f"{len(top)} đoạn đường có dấu hiệu ùn tắc thường xuyên")
+        so_du_mau = int(self._phan_tich.thong_ke_doan()["du_mau"].sum())
+        hinh.supxlabel(
+            f"Đoạn đủ mẫu: ≥ {nguong['so_lan_do_toi_thieu']} lần đo, ≥ "
+            f"{nguong['so_ngay_toi_thieu']} ngày, ≥ {nguong['so_khung_gio_toi_thieu']} khung giờ "
+            f"({so_vn(so_du_mau)} đoạn đủ mẫu).\n"
+            "Xếp hạng theo tỷ lệ ngày có ùn tắc; hoà thì theo các tiêu chí phụ trong "
+            "cau_hinh.yaml.", fontsize=10)
+
