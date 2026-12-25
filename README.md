@@ -14,7 +14,7 @@ Phần việc của từng người nằm trong [PHAN_CONG.md](PHAN_CONG.md).
 
 ## Cau hoi phan tich
 
-Vận tốc lưu thông và tỷ lệ ùn tắc khác nhau thế nào giữa các cấp đường, loại đường, và những đoạn
+Vận tốc lưu thông và tỷ lệ ùn tắc khác nhau thế nào giữa các cấp đường, loại đường, và những tuyến
 đường nào là điểm nghẽn thường xuyên nhất tại TP.HCM?
 
 Trong đồ án, một lần đo được tính là **ùn tắc** khi `velocity < 5` km/h (đúng 5 km/h thì không
