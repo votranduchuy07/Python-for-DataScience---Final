@@ -83,15 +83,14 @@ class NapJson(NguonDuLieu):
             raise DuLieuRongError(f"Tep {self.duong_dan} khong co ban ghi nao")
         return _ve_chuoi(pd.json_normalize(noi_dung))
 
-    class HopNhatNguon:
+class HopNhatNguon:
     """Ghep bang trang thai toc do voi bang doan duong theo khoa va dem khoa khong khop.
 
     Khoa duoc chuan hoa (bo khoang trang, chuoi rong thanh thieu) TRUOC khi kiem tra trung.
     Khoa thieu khong bao gio duoc ghep voi khoa thieu. Cac dong doan duong cung khoa chi duoc
     gop khi moi thong tin (sau chuan hoa khoang trang) giong nhau; neu khac nhau thi phat
     XungDotKhoaError thay vi tuy tien giu dong dau. Khoa doan trung (bang tra cuu) khac voi su
-    kien do trung (buoc LoaiBanGhiTrung) va duoc dem rieng.
-    """
+    kien do trung (buoc LoaiBanGhiTrung) va duoc dem rieng. """
 
     def __init__(self, cau_hinh: CauHinh) -> None:
         """Tao bo hop nhat.
