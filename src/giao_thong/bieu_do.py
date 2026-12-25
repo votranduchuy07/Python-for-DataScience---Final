@@ -333,3 +333,65 @@ class HinhDiemNghen(BieuDo):
             "Xếp hạng theo tỷ lệ ngày có ùn tắc; hoà thì theo các tiêu chí phụ trong "
             "cau_hinh.yaml.", fontsize=10)
 
+class HinhTuyenDuong(BieuDo):
+    """Thanh ngang ty le ban ghi un tac cua cac tuyen (gop doan theo ten duong da chuan hoa)."""
+
+    kich_thuoc = (11.5, 6.4)
+    luoi = "x"
+    MAU_CHU_PHU: ClassVar[str] = "#595959"
+
+    def __init__(self, ten_tep: str, cau_hinh: CauHinh, phan_tich: PhanTichTocDo) -> None:
+        """Tao bieu do tuyen duong.
+
+        Tham so:
+            ten_tep: ten tep PNG.
+            cau_hinh: cau hinh du an.
+            phan_tich: doi tuong PhanTichTocDo da nap du lieu sach.
+
+        Tra ve:
+            None.
+        """
+        super().__init__(ten_tep, cau_hinh)
+        self._phan_tich = phan_tich
+
+    def ve(self, hinh: Figure) -> None:
+        """Ve Top tuyen theo ty le ban ghi un tac (cao nhat o tren cung) kem co mau tung tuyen.
+
+        Khi khong ten nao dat nguong, ghi thong bao giua khung (nhu cac hinh khac).
+
+        Tham so:
+            hinh: doi tuong Figure rong.
+
+        Tra ve:
+            None.
+        """
+        truc = hinh.subplots()
+        bang = self._phan_tich.thong_ke_tuyen_duong().iloc[::-1]
+        nguong = self._cau_hinh["phan_tich"]["tuyen_duong"]
+        if bang.empty:
+            self._thong_bao(truc, "Không có tuyến đường nào đạt ngưỡng số bản ghi và số đoạn")
+        else:
+            thanh = truc.barh(bang["ten_duong"], bang["ty_le_ban_ghi_un_tac_pt"], height=0.6,
+                              color=self._kieu["mau"][1])
+            self._ghi_gia_tri(truc, thanh, [
+                f"{v:.1f}%".replace(".", ",") for v in bang["ty_le_ban_ghi_un_tac_pt"]],
+                ngang=True)
+            for vi_tri, (_, d) in enumerate(bang.iterrows()):
+                truc.text(1.02, vi_tri, f"{so_vn(int(d['so_lan_un_tac']))}/"
+                          f"{so_vn(int(d['so_lan_do']))} · {so_vn(int(d['so_doan']))} đoạn · "
+                          f"{so_vn(int(d['so_ngay']))} ngày",
+                          transform=truc.get_yaxis_transform(), va="center", fontsize=10,
+                          color=self.MAU_CHU_PHU)
+        truc.set_xlim(0, 112)
+        truc.set_xticks(range(0, 101, 20))
+        truc.set_xlabel("Tỷ lệ bản ghi ùn tắc (%)")
+        truc.set_title(f"Gộp các đoạn theo tên đường đã chuẩn hoá · ≥ "
+                       f"{so_vn(nguong['so_ban_ghi_toi_thieu'])} bản ghi và ≥ "
+                       f"{nguong['so_doan_toi_thieu']} đoạn mỗi tuyến")
+        hinh.suptitle(f"{len(bang)} tuyến đường có tỷ lệ ùn tắc cao nhất")
+        hinh.supxlabel(
+            f"Ùn tắc: velocity < {self._phan_tich.nguong_un_tac:g} km/h. Tỷ lệ = bản ghi ùn tắc / "
+            "tổng bản ghi của tuyến; đoạn được đo nhiều có trọng số lớn hơn;\n"
+            "không đại diện tỷ lệ thời gian ùn tắc.", fontsize=10)
+
+
