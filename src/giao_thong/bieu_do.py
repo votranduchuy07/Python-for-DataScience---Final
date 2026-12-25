@@ -193,4 +193,84 @@ class HinhNhom(BieuDo):
             f"Đủ mẫu để xếp hạng: ≥ {so_vn(nhom['so_ban_ghi_toi_thieu'])} bản ghi, ≥ "
             f"{nhom['so_doan_toi_thieu']} đoạn, ≥ {nhom['so_ngay_toi_thieu']} ngày"
             + (f"; nhóm '{chi_mo_ta}' chỉ mô tả." if chi_mo_ta else "."), fontsize=10)
-        
+
+ 
+class HinhCapDuong(HinhNhom):
+    """Hai cot dung canh nhau: van toc trung vi (xanh) va ty le ban ghi un tac (cam) theo cap."""
+
+    kich_thuoc = (12.0, 5.6)
+
+    def ve(self, hinh: Figure) -> None:
+        """Ve trung vi van toc va ty le ban ghi un tac theo cap duong (cap tang dan).
+
+        Tham so:
+            hinh: doi tuong Figure rong.
+
+        Tra ve:
+            None.
+        """
+        trai, phai = hinh.subplots(1, 2)
+        bang = self._bang
+        x = np.arange(len(bang))
+        nhan = [f"Cấp {k}\nn = {so_vn(int(n))}"
+                for k, n in zip(bang[self._cot], bang["so_ban_ghi"])]
+        for truc, cot, mau, dinh_dang, tieu_de, nhan_truc in (
+                (trai, "toc_do_trung_vi", self._kieu["mau"][0], "{:g}", "Vận tốc trung vị",
+                 "Vận tốc trung vị (km/h)"),
+                (phai, "ty_le_un_tac_pt", self._kieu["mau"][1], "{:.2f}%",
+                 "Tỷ lệ bản ghi ùn tắc", "Tỷ lệ bản ghi ùn tắc (%)")):
+            cac_cot = truc.bar(x, bang[cot], width=0.6, color=self._mau_nhom(mau))
+            self._ghi_gia_tri(truc, cac_cot,
+                              [dinh_dang.format(v).replace(".", ",") for v in bang[cot]])
+            truc.set_xticks(x, nhan)
+            truc.set_ylim(0, max(float(bang[cot].max()), 1) * 1.15)
+            truc.set_xlabel("Cấp đường (street_level, mã từ nguồn)")
+            truc.set_ylabel(nhan_truc)
+            truc.set_title(tieu_de)
+        self._chu_thich_xam(phai)
+        hinh.suptitle("Vận tốc và tỷ lệ ùn tắc theo cấp đường")
+        self._ghi_chu_duoi(hinh)
+
+
+class HinhLoaiDuong(HinhNhom):
+    """Hai thanh ngang chung truc tung: van toc trung vi (xanh) va ty le un tac (cam) theo loai."""
+
+    kich_thuoc = (13.0, 7.2)
+    luoi = "x"
+
+    def ve(self, hinh: Figure) -> None:
+        """Ve theo loai duong: nhom du mau theo trung vi tang dan, nhom thieu mau o cuoi.
+
+        Tham so:
+            hinh: doi tuong Figure rong.
+
+        Tra ve:
+            None.
+        """
+        trai, phai = hinh.subplots(1, 2, sharey=True)
+        thu_tu = ["toc_do_trung_vi", self._cot]
+        bang = pd.concat([self._bang[self._bang["duoc_xep_hang"]].sort_values(thu_tu),
+                          self._bang[~self._bang["duoc_xep_hang"]].sort_values(thu_tu)])
+        self._bang = bang
+        y = np.arange(len(bang))
+        nhan = [f"{k} (n = {so_vn(int(n))})" for k, n in zip(bang[self._cot], bang["so_ban_ghi"])]
+        for truc, cot, mau, dinh_dang, tieu_de, nhan_truc in (
+                (trai, "toc_do_trung_vi", self._kieu["mau"][0], "{:g}", "Vận tốc trung vị",
+                 "Vận tốc trung vị (km/h)"),
+                (phai, "ty_le_un_tac_pt", self._kieu["mau"][1], "{:.2f}%",
+                 "Tỷ lệ bản ghi ùn tắc", "Tỷ lệ bản ghi ùn tắc (%)")):
+            cac_thanh = truc.barh(y, bang[cot], height=0.6, color=self._mau_nhom(mau))
+            self._ghi_gia_tri(truc, cac_thanh,
+                              [dinh_dang.format(v).replace(".", ",") for v in bang[cot]],
+                              ngang=True)
+            truc.set_xlim(0, max(float(bang[cot].max()), 1) * 1.2)
+            truc.set_xlabel(nhan_truc)
+            truc.set_title(tieu_de)
+        trai.set_yticks(y, nhan)
+        trai.invert_yaxis()
+        trai.set_ylabel("Loại đường (street_type đã chuẩn hoá)")
+        self._chu_thich_xam(phai)
+        hinh.suptitle("Vận tốc và tỷ lệ ùn tắc theo loại đường")
+        self._ghi_chu_duoi(hinh)
+
+       
