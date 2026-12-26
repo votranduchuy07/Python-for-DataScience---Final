@@ -4,7 +4,7 @@ nhom: "22"
 thanh_vien: ["25280107", "25280060", "25280054", "25280064"]
 cau_hoi: >-
   Van toc luu thong va ty le un tac khac nhau the nao giua cac cap duong, loai duong, va nhung
-  doan duong nao la diem nghen thuong xuyen nhat tai TP.HCM?
+  tuyen duong nao la diem nghen thuong xuyen nhat tai TP.HCM?
 seed: 20262
 
 duong_dan:
@@ -132,6 +132,18 @@ phan_tich:
     nhom_khong_xep_hang: [khac]
   # Toc do hop le nhung duoc thong ke rieng de khao sat (khong bi loai): bang b5.
   toc_do_dang_nghi: [0, 1]
+  # Hinh/bang bo sung theo ten duong da chuan hoa (b17, h5): chi giu ten co du ca hai nguong,
+  # lay so_tuyen ten co ty le ban ghi un tac cao nhat.
+  tuyen_duong:
+    so_ban_ghi_toi_thieu: 500
+    so_doan_toi_thieu: 5
+    so_tuyen: 10
+    # Khoa gop ten TAM THOI chi dung trong thong_ke_tuyen_duong (khong ghi de street_name, khong
+    # thuoc khau lam sach): NFC, thay tung cap ky tu, bo mot tien to o dau ten, gop khoang trang.
+    gop_ten:
+      thay_ky_tu:
+        - ["\u00D0", "\u0110"]   # "Ð" (Eth, U+00D0) nham voi "Đ" (U+0110)
+      bo_tien_to: ["Đường ", "đường "]
 
 # Diem nghen: doan duong co dau hieu un tac lap lai qua nhieu ngay. Nguong do phu chon tu khao sat
 # B13: 62% doan chi duoc do 1 ngay, trung vi 5 lan do/doan; chi 10,7% doan co >= 5 ngay.
