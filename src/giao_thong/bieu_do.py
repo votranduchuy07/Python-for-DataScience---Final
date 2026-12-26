@@ -395,3 +395,257 @@ class HinhTuyenDuong(BieuDo):
             "không đại diện tỷ lệ thời gian ùn tắc.", fontsize=10)
 
 
+# ------------------------------------------------------------- bieu do khuyet tat
+
+
+class HinhLoi(BieuDo):
+    """Bieu do khuyet tat du lieu: chua bo do luong loi, bang sach va thong ke lam sach."""
+
+    def __init__(self, ten_tep: str, cau_hinh: CauHinh, do_luong: DoLuongLoi,
+                 sau: pd.DataFrame, thong_ke: dict[str, int]) -> None:
+        """Tao bieu do khuyet tat.
+
+        Tham so:
+            ten_tep: ten tep PNG.
+            cau_hinh: cau hinh du an.
+            do_luong: doi tuong DoLuongLoi da tinh tren bang tho.
+            sau: bang da lam sach.
+            thong_ke: ket qua thong_ke_lam_sach.
+
+        Tra ve:
+            None.
+        """
+        super().__init__(ten_tep, cau_hinh)
+        self._cau_hinh = cau_hinh
+        self._do_luong = do_luong
+        self._sau = sau
+        self._thong_ke = thong_ke
+
+    def _ghi_so(self, truc: Axes, cac_cot: Iterable[Rectangle],
+                ngang: bool = False) -> None:
+        """Ghi gia tri (dau cham ngan cach hang nghin) o dau moi cot; ngang cho cot nam ngang."""
+        for khoi in cac_cot:
+            gia_tri = khoi.get_width() if ngang else khoi.get_height()
+            if ngang:
+                truc.annotate(f"{gia_tri:,.0f}".replace(",", "."),
+                              (gia_tri, khoi.get_y() + khoi.get_height() / 2),
+                              xytext=(3, 0), textcoords="offset points", va="center",
+                              fontsize=10,
+                              color=self._kieu["mau_chu"])
+            else:
+                truc.annotate(f"{gia_tri:,.0f}".replace(",", "."),
+                              (khoi.get_x() + khoi.get_width() / 2, gia_tri),
+                              xytext=(0, 3), textcoords="offset points", ha="center",
+                              fontsize=10,
+                              color=self._kieu["mau_chu"])
+
+
+class HinhLoiTongQuan(HinhLoi):
+    """Khuyet tat trong du lieu tho (truoc moi buoc xu ly), hai khung theo don vi o | dong.
+
+    Khung trai (o, thang tuyen tinh): gia tri thieu san co (tong so_o_thieu_tho cua B3, khong gom o ngoai
+    mien), o ngoai mien (tong so_o_ngoai_mien cua B3), danh muc chua chuan hoa va sai kieu (khoa
+    thong_ke_lam_sach). Khung phai (dong): ban ghi trung (khoa thong_ke_lam_sach) va chuoi lap
+    nghi van (DoLuongLoi.chi_tiet). Khong tinh so moi. Muc bang 0 khong ve cot (liet ke trong chu
+    thich); khung khong con cot nao thi bo khung.
+    """
+
+    kich_thuoc = (12.5, 6.15)
+    luoi = "y"
+    RONG_COT: ClassVar[float] = 0.5
+    INCH_MOI_COT: ClassVar[float] = 1.9
+    INCH_LE: ClassVar[float] = 1.8
+
+    def _ve_cot(self, truc: Axes, cac_cot: list[tuple[str, str, int, str]]) -> None:
+        """Ve cac cot (moi cot cung be ngang RONG_COT) va nhan so dang so_vn.
+
+        Tham so:
+            truc: truc can ve.
+            cac_cot: danh sach (khoa, nhan, gia tri > 0, mau) theo thu tu tren truc hoanh.
+
+        Tra ve:
+            None.
+        """
+        for vi_tri, (_, _, gia_tri, mau) in enumerate(cac_cot):
+            khoi = truc.bar(vi_tri, gia_tri, width=self.RONG_COT, color=mau)
+            truc.bar_label(khoi, labels=[so_vn(gia_tri)], padding=3, fontweight="bold")
+        truc.set_xticks(range(len(cac_cot)), [n for _, n, _, _ in cac_cot])
+        truc.set_xlim(-0.5, len(cac_cot) - 0.5)
+
+    def ve(self, hinh: Figure) -> None:
+        """Ve so khuyet tat cua du lieu tho: hai khung dung chung thang tuyen tinh.
+
+        Muc co gia tri 0 khong duoc ve (khong de vi tri trong) va duoc liet ke trong chu thich.
+        width_ratios cua hai khung bang so cot thuc ve, moi khung xlim = (-0.5, so_cot - 0.5), nen
+        moi cot co cung be ngang tren anh; be rong hinh ti le voi tong so cot.
+
+        Tham so:
+            hinh: doi tuong Figure rong.
+
+        Tra ve:
+            None.
+        """
+        bang = self._do_luong.bang_loi_theo_cot()
+        chi_tiet = self._do_luong.chi_tiet
+        xanh, xam = self._kieu["mau"][0], self._kieu["mau_phu"]
+        toc_do_lap = self._cau_hinh["nghi_van_lap"]["toc_do"]
+        cot_o = [("thieu", "Giá trị thiếu", int(bang["so_o_thieu_tho"].sum()), xanh),
+                 ("ngoai_mien", "Ngoài miền", int(bang["so_o_ngoai_mien"].sum()), xanh),
+                 ("danh_muc", "Danh mục\nchưa chuẩn hoá",
+                  int(self._thong_ke["danh_muc_chuan_hoa"]), xanh),
+                 ("kieu_sai", "Sai kiểu", int(self._thong_ke["kieu_sai"]), xanh)]
+        cot_dong = [("trung", "Bản ghi trùng", int(self._thong_ke["ban_ghi_trung"]), xanh),
+                    ("chuoi_lap", f"Chuỗi lặp {toc_do_lap:g} km/h\nnghi vấn",
+                     int(chi_tiet["dong_loai_chuoi_lap"]), xam)]
+        an = [f"{n.replace(chr(10), ' ')} = 0" for _, n, v, _ in cot_o + cot_dong if v == 0]
+        cac_khung = [(cot, ten) for cot, ten in (
+            ([c for c in cot_o if c[2] > 0], "o"),
+            ([c for c in cot_dong if c[2] > 0], "dong")) if cot]
+        if not cac_khung:
+            self._thong_bao(hinh.subplots(), "Không có khuyết tật nào khác 0 trong dữ liệu thô")
+            return
+
+        tong_cot = sum(len(cot) for cot, _ in cac_khung)
+        cac_truc = hinh.subplots(1, len(cac_khung), squeeze=False, sharey=True,
+                                 width_ratios=[len(cot) for cot, _ in cac_khung])[0]
+        lon_nhat = max(v for cot, _ in cac_khung for _, _, v, _ in cot)
+        cac_truc[0].set_ylim(0, lon_nhat * 1.155)
+        cac_truc[0].yaxis.set_major_locator(MaxNLocator(nbins=5, integer=True))
+        cac_truc[0].yaxis.set_major_formatter(FuncFormatter(lambda v, _: so_vn(int(v))))
+        cac_truc[0].set_ylabel("Số lượng")
+        for truc, (cot, ten) in zip(cac_truc, cac_khung):
+            self._ve_cot(truc, cot)
+            if ten == "o":
+                truc.set_title("Đơn vị: ô")
+                giu_nguyen = bang[(bang["cach_xu_ly_thieu"] == "giu_nguyen")
+                                  & (bang["so_o_thieu_tho"] > 0)]
+                vi_tri = [k for k, c in enumerate(cot) if c[0] == "thieu"]
+                if not giu_nguyen.empty and vi_tri:
+                    ghi_chu = "; ".join(f"{c}: {so_vn(int(n))} (giữ nguyên)" for c, n in
+                                        zip(giu_nguyen["cot"], giu_nguyen["so_o_thieu_tho"]))
+                    truc.annotate(ghi_chu, (vi_tri[0], 0), xycoords=("data", "axes fraction"),
+                                  xytext=(0, -32), textcoords="offset points", ha="center",
+                                  va="top", fontsize=9)
+            else:
+                truc.set_title("Đơn vị: dòng")
+
+        chu_thich = (f"Giá trị thiếu = ô trống sẵn, không gồm "
+                     f"{so_vn(int(bang['so_o_ngoai_mien'].sum()))} ô ngoài miền.")
+        if an:
+            chu_thich += " " + ", ".join(an) + " (không vẽ)."
+        cao = self.kich_thuoc[1]
+        hinh.set_size_inches(self.INCH_MOI_COT * tong_cot + self.INCH_LE, cao)
+        hinh.set_layout_engine(None)
+        hinh.subplots_adjust(left=0.10, right=0.985, bottom=0.22, top=0.86,
+                             wspace=0.06)
+        tam = 0.54
+        hinh.suptitle(f"Khuyết tật trong dữ liệu thô ({so_vn(self._do_luong.so_dong)} dòng sau "
+                      "hợp nhất, trước mọi bước xử lý)", x=tam, y=0.975, fontsize=13)
+        hinh.legend(handles=[Patch(color=xanh, label="Khuyết tật theo đề"),
+                             Patch(color=xam, label="Thống kê bổ sung")],
+                    frameon=False, ncols=2, loc="lower center", bbox_to_anchor=(tam, 0.068))
+        hinh.text(tam, 0.025, chu_thich, ha="center", va="bottom", fontsize=9)
+
+
+class HinhSaiKieuTheoCot(HinhLoi):
+    """Thanh ngang so o sai kieu va so o ngoai mien gia tri cua tung cot (hai loai tach rieng)."""
+
+    def ve(self, hinh: Figure) -> None:
+        """Ve so o sai kieu va ngoai mien theo cot.
+
+        Tham so:
+            hinh: doi tuong Figure rong.
+
+        Tra ve:
+            None.
+        """
+        truc = hinh.subplots()
+        bang = self._do_luong.bang_loi_theo_cot()
+        bang = bang[(bang["so_o_sai_kieu"] > 0) | (bang["so_o_ngoai_mien"] > 0)]
+        bang = bang.sort_values("so_o_ngoai_mien")
+        mien = self._cau_hinh["mien_gia_tri"]
+        nhan = [f"{c}  (miền {mien[c][0]}–{mien[c][1] if mien[c][1] is not None else '∞'})"
+                if c in mien else c for c in bang["cot"]]
+        vi_tri = np.arange(len(bang))
+        sai = truc.barh(vi_tri + 0.2, bang["so_o_sai_kieu"], height=0.38,
+                        color=self._kieu["mau"][2], label="Sai kiểu (không đọc được đúng kiểu)")
+        ngoai = truc.barh(vi_tri - 0.2, bang["so_o_ngoai_mien"], height=0.38,
+                          color=self._kieu["mau"][1], label="Ngoài miền hợp lệ → để trống")
+        self._ghi_so(truc, list(sai) + list(ngoai), ngang=True)
+        lon_nhat = bang[["so_o_sai_kieu", "so_o_ngoai_mien"]].to_numpy().max() if len(bang) else 1
+        truc.set_yticks(vi_tri, nhan)
+        truc.set_xlim(0, max(lon_nhat, 1) * 1.15)
+        truc.set_xlabel("Số ô")
+        truc.set_ylabel("Cột (miền giá trị hợp lệ)")
+        truc.set_title("Sai kiểu và ngoài miền hợp lệ theo cột (hai loại đếm riêng)")
+        truc.legend(frameon=False, fontsize=10, loc="lower right")
+
+
+class HinhPhanBoTocDo(HinhLoi):
+    """Bieu do tan suat toc do truoc va sau lam sach, danh dau vung ngoai mien."""
+
+    def ve(self, hinh: Figure) -> None:
+        """Ve tan suat toc do truoc va sau lam sach.
+
+        Tham so:
+            hinh: doi tuong Figure rong.
+
+        Tra ve:
+            None.
+        """
+        truc = hinh.subplots()
+        cot = self._cau_hinh["phan_tich"]["cot_toc_do"]
+        cao = self._cau_hinh["mien_gia_tri"][cot][1]
+        truoc = self._do_luong.toc_do_tho().dropna()
+        sau = self._sau[cot].astype(float)
+        bien = np.arange(0, max(truoc.max(), cao) + 6, 5)
+        truc.axvspan(cao, bien[-1], color=self._kieu["mau_phu"], alpha=0.3, zorder=0,
+                     label=f"Ngoài miền hợp lệ (> {cao} km/h)")
+        truc.hist(truoc, bins=bien, histtype="step", linewidth=2, color=self._kieu["mau"][1],
+                  label=f"Trước làm sạch ({len(truoc):,} bản ghi)".replace(",", "."))
+        truc.hist(sau, bins=bien, histtype="step", linewidth=2, color=self._kieu["mau"][0],
+                  label=f"Sau làm sạch ({len(sau):,} bản ghi)".replace(",", "."))
+        truc.set_yscale("log")
+        truc.set_xlim(0, bien[-1])
+        truc.set_xlabel("Tốc độ (km/h), nhóm 5 km/h")
+        truc.set_ylabel("Số bản ghi (thang log)")
+        truc.set_title("Phân bố tốc độ trước và sau làm sạch")
+        truc.legend(frameon=False, fontsize=10)
+
+
+class HinhBanGhiTrungTheoThang(HinhLoi):
+    """Cot ty le ban ghi trung su kien theo thang, kem so dong xung dot duoc giu lai."""
+
+    def ve(self, hinh: Figure) -> None:
+        """Ve ty le ban ghi trung su kien theo thang.
+
+        Tham so:
+            hinh: doi tuong Figure rong.
+
+        Tra ve:
+            None.
+        """
+        truc = hinh.subplots()
+        bang = self._do_luong.trung_theo_thang()
+        cot = truc.bar(bang["thang"], bang["ty_le_trung_pt"], width=0.6,
+                       color=self._kieu["mau"][1], label="Tỷ lệ bản ghi trùng sự kiện đo")
+        for khoi, so_trung, tong in zip(cot, bang["so_ban_ghi_trung"], bang["so_ban_ghi"]):
+            truc.annotate(f"{so_trung:,}/{tong:,}".replace(",", "."),
+                          (khoi.get_x() + khoi.get_width() / 2, khoi.get_height()),
+                          xytext=(0, 3), textcoords="offset points", ha="center",
+                          fontsize=10,
+                              color=self._kieu["mau_chu"])
+        tong_trung = int(bang["so_ban_ghi_trung"].sum())
+        tong_xung_dot = int(bang["so_dong_xung_dot"].sum())
+        truc.text(0.5, 0.6, f"Tổng: {tong_trung:,} bản ghi trùng bị loại; "
+                  f"{tong_xung_dot:,} dòng xung đột được giữ lại".replace(",", "."),
+                  transform=truc.transAxes, ha="center", fontsize=10, color=self._kieu["mau_chu"])
+        tham_so = self._cau_hinh["ban_ghi_trung"]
+        truc.set_ylim(0, max(bang["ty_le_trung_pt"].max(), 1) * 1.2)
+        truc.tick_params(axis="x", rotation=45)
+        truc.set_ylabel("Bản ghi trùng (% số bản ghi của tháng)")
+        truc.set_title("Bản ghi trùng chính xác theo tháng")
+        truc.set_xlabel(f"Tháng (khoá: {', '.join(tham_so['khoa_su_kien'])}; nhãn = trùng/tổng)")
+        truc.legend(frameon=False, fontsize=10)
+
+
