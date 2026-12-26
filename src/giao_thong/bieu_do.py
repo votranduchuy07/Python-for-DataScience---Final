@@ -648,4 +648,125 @@ class HinhBanGhiTrungTheoThang(HinhLoi):
         truc.set_xlabel(f"Tháng (khoá: {', '.join(tham_so['khoa_su_kien'])}; nhãn = trùng/tổng)")
         truc.legend(frameon=False, fontsize=10)
 
+class BoVeBieuDo:
+    """Giu danh sach bieu do va luu tat ca vao mot thu muc."""
+
+    def __init__(self, cac_bieu_do: list[BieuDo]) -> None:
+        """Tao bo ve.
+
+        Tham so:
+            cac_bieu_do: danh sach bieu do theo thu tu luu.
+
+        Tra ve:
+            None.
+        """
+        self._cac_bieu_do = list(cac_bieu_do)
+
+    @classmethod
+    def cho_ket_qua(cls, df: pd.DataFrame, cau_hinh: CauHinh) -> BoVeBieuDo:
+        """Tao bo bieu do tra loi cau hoi tu bang da lam sach (h1, h2, h3, h5 bo sung).
+
+        Tham so:
+            df: bang da lam sach.
+            cau_hinh: cau hinh du an.
+
+        Tra ve:
+            Doi tuong BoVeBieuDo.
+
+        Ngoai le:
+            DuLieuRongError, ThieuCotError: nhu PhanTichTocDo.
+        """
+        phan_tich = PhanTichTocDo(df, cau_hinh)
+        t = cau_hinh["phan_tich"]
+        return cls([
+            HinhCapDuong("h1_toc_do_un_tac_theo_cap_duong.png", cau_hinh, phan_tich,
+                         t["cot_cap_duong"]),
+            HinhLoaiDuong("h2_toc_do_un_tac_theo_loai_duong.png", cau_hinh, phan_tich,
+                          t["cot_loai_duong"]),
+            HinhDiemNghen("h3_diem_nghen_top.png", cau_hinh, phan_tich),
+            HinhTuyenDuong("h5_un_tac_theo_ten_duong.png", cau_hinh, phan_tich),
+        ])
+
+    @classmethod
+    def cho_khuyet_tat(cls, truoc: pd.DataFrame, sau: pd.DataFrame,
+                       thong_ke: dict[str, int], cau_hinh: CauHinh) -> BoVeBieuDo:
+        """Tao bo bieu do khuyet tat du lieu (h4, h7; h6/h9 co dieu kien).
+
+        H6 (sai kieu theo cot) chi ve khi co it nhat mot o sai kieu; H9 (ban ghi trung theo
+        thang) chi ve khi co ban ghi trung hoac dong xung dot. Voi du lieu that hai so nay bang 0
+        nen hai hinh khong duoc sinh; so 0 van nam trong B3, nhat ky va tom_tat.json.
+
+        Tham so:
+            truoc: bang du lieu tho.
+            sau: bang da lam sach.
+            thong_ke: ket qua thong_ke_lam_sach(truoc, sau).
+            cau_hinh: cau hinh du an.
+
+        Tra ve:
+            Doi tuong BoVeBieuDo.
+        """
+        do_luong = DoLuongLoi(truoc, cau_hinh)
+        co_sai_kieu = int(do_luong.bang_loi_theo_cot()["so_o_sai_kieu"].sum()) > 0
+        trung = do_luong.trung_theo_thang()
+        co_trung = int(trung["so_ban_ghi_trung"].sum() + trung["so_dong_xung_dot"].sum()) > 0
+        cac_lop = [
+            ("h4_loi_tong_quan.png", HinhLoiTongQuan, True),
+            ("h6_loi_sai_kieu_theo_cot.png", HinhSaiKieuTheoCot, co_sai_kieu),
+            ("h7_loi_phan_bo_toc_do.png", HinhPhanBoTocDo, True),
+            ("h9_loi_ban_ghi_trung_theo_thang.png", HinhBanGhiTrungTheoThang, co_trung),
+        ]
+        cac_hinh: list[BieuDo] = [lop(ten, cau_hinh, do_luong, sau, thong_ke)
+                                  for ten, lop, can_ve in cac_lop if can_ve]
+        return cls(cac_hinh)
+
+    def __len__(self) -> int:
+        """So bieu do trong bo.
+
+        Tra ve:
+            So nguyen.
+        """
+        return len(self._cac_bieu_do)
+
+    def __iter__(self) -> Iterator[BieuDo]:
+        """Duyet cac bieu do theo thu tu luu.
+
+        Tra ve:
+            Bo lap cac doi tuong BieuDo.
+        """
+        return iter(self._cac_bieu_do)
+
+    def luu_tat_ca(self, thu_muc: str | Path) -> list[Path]:
+        """Luu moi bieu do vao thu muc, tao thu muc neu chua co.
+
+        Tham so:
+            thu_muc: thu muc dich.
+
+        Tra ve:
+            Danh sach duong dan tep PNG theo thu tu.
+        """
+        thu_muc = Path(thu_muc)
+        thu_muc.mkdir(parents=True, exist_ok=True)
+        cac_tep = []
+        for bieu_do in self:
+            cac_tep.append(bieu_do.luu(thu_muc))
+            nhat_ky.info("Luu bieu do %r", bieu_do)
+        return cac_tep
+
+
+def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
+    """Ve bon bieu do tra loi cau hoi tu bang da lam sach va luu vao thu_muc_ra.
+
+    Tham so:
+        df: bang du lieu da lam sach.
+        thu_muc_ra: thu muc ghi tep PNG; tao moi neu chua co.
+
+    Tra ve:
+        Danh sach duong dan cac tep PNG da ghi.
+
+    Ngoai le:
+        DuLieuRongError: khi df khong co dong nao.
+        ThieuCotError: khi df thieu cot toc do hoac cot thoi gian.
+    """
+    return BoVeBieuDo.cho_ket_qua(df, CauHinh.mac_dinh()).luu_tat_ca(thu_muc_ra)
+
 
