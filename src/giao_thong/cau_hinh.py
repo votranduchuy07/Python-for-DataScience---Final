@@ -197,7 +197,7 @@ class CauHinh:
         except ValueError:
             return Path(duong_dan).as_posix()
 
-         # ------------------------------------------------------------- kiem tra gia tri
+    # ------------------------------------------------------------- kiem tra gia tri
 
     def _kiem_tra(self) -> None:
         """Goi lan luot cac ham kiem tra tung muc cua cau hinh."""
@@ -278,8 +278,8 @@ class CauHinh:
             for dau_vao in self.DUONG_DAN_DAU_VAO:
                 if tuyet_doi[ten].is_relative_to(tuyet_doi[dau_vao]):
                     raise _loi(f"duong_dan.{ten}", muc[ten],
-                                f"duong dan dau ra khong duoc nam trong '{muc[dau_vao]}' "
-                                "(thu muc chi doc)")
+                               f"duong dan dau ra khong duoc nam trong '{muc[dau_vao]}' "
+                               "(thu muc chi doc)")
 
     def _kiem_tra_nguon(self) -> None:
         """Kiem tra mo ta hai nguon: cot nhan dien, cot khoa va cot bo qua."""
@@ -296,7 +296,7 @@ class CauHinh:
             if self._chuoi(f"{khoa}.khoa", mo_ta["khoa"]) not in cot:
                 raise _loi(f"{khoa}.khoa", mo_ta["khoa"], "cot khoa phai nam trong cot_nhan_dien")
         self._danh_sach_chuoi("nguon.doan_duong.cot_bo_qua",
-                                muc["doan_duong"].get("cot_bo_qua", []), cho_phep_rong=True)
+                              muc["doan_duong"].get("cot_bo_qua", []), cho_phep_rong=True)
 
     def _kiem_tra_cot(self) -> None:
         """Kiem tra cot bat buoc, kieu cot khong khai bao trung va don vi chap nhan."""
@@ -315,7 +315,7 @@ class CauHinh:
         for cot, danh_sach in don_vi.items():
             if cot not in set(kieu["so_nguyen"]) | set(kieu["so_thuc"]):
                 raise _loi(f"kieu_cot.don_vi_chap_nhan.{cot}", danh_sach,
-                            "chi khai bao don vi cho cot so")
+                           "chi khai bao don vi cho cot so")
             self._danh_sach_chuoi(f"kieu_cot.don_vi_chap_nhan.{cot}", danh_sach)
         thieu_kieu = [c for c in bat_buoc if c not in da_gap]
         if thieu_kieu:
@@ -359,37 +359,37 @@ class CauHinh:
         chuan_hoa = self._du_lieu["chuan_hoa_danh_muc"]
         cot_da_biet = self._cot_da_biet()
         khoa_cho_phep = {"loai_dong": {"cach"}, "giu_nguyen": {"cach"},
-                            "dien_gia_tri": {"cach", "gia_tri"},
-                            "dien_trung_vi_theo": {"cach", "nhom"}}
+                         "dien_gia_tri": {"cach", "gia_tri"},
+                         "dien_trung_vi_theo": {"cach", "nhom"}}
         for cot, quy_tac in muc.items():
             khoa = f"xu_ly_thieu.{cot}"
             if not isinstance(quy_tac, dict) or quy_tac.get("cach") not in self.CACH_XU_LY_THIEU:
                 raise _loi(khoa, quy_tac, f"'cach' phai la mot trong {self.CACH_XU_LY_THIEU}")
             if cot not in cot_da_biet:
                 raise _loi(khoa, quy_tac, "cot chua duoc khai bao o kieu_cot, nguon hoac "
-                            "chuan_hoa_danh_muc")
+                           "chuan_hoa_danh_muc")
             cach = quy_tac["cach"]
             if set(quy_tac) != khoa_cho_phep[cach]:
                 raise _loi(khoa, quy_tac, f"cach '{cach}' can dung cac khoa "
-                            f"{sorted(khoa_cho_phep[cach])}")
+                           f"{sorted(khoa_cho_phep[cach])}")
             if cach == "dien_gia_tri":
                 self._kiem_tra_gia_tri_dien(cot, quy_tac["gia_tri"], kieu, mien_gia_tri,
                                             chuan_hoa)
             if cach == "dien_trung_vi_theo":
                 if cot not in kieu["so_thuc"]:
                     raise _loi(khoa, quy_tac, "chi tinh trung vi cho cot so thuc (khong cho cot "
-                                "so nguyen, thoi gian hay chuoi)")
+                               "so nguyen, thoi gian hay chuoi)")
                 nhom = self._chuoi(f"{khoa}.nhom", quy_tac["nhom"])
                 if nhom == cot or nhom not in cot_da_biet:
                     raise _loi(f"{khoa}.nhom", nhom, "phai la mot cot khac da khai bao")
         for cot in self._du_lieu["cot_bat_buoc"]:
             if muc.get(cot, {}).get("cach") != "loai_dong":
                 raise _loi(f"xu_ly_thieu.{cot}", muc.get(cot),
-                            "cot bat buoc phai dung cach 'loai_dong' (khong dien gia tri gia)")
+                           "cot bat buoc phai dung cach 'loai_dong' (khong dien gia tri gia)")
 
     @staticmethod
     def _kiem_tra_gia_tri_dien(cot: str, gia_tri: Any, kieu: dict, mien_gia_tri: dict,
-                                chuan_hoa: dict) -> None:
+                               chuan_hoa: dict) -> None:
         """Kiem tra gia tri hang so dung de dien o thieu khop kieu va mien cua cot."""
         khoa = f"xu_ly_thieu.{cot}.gia_tri"
         if cot in kieu["thoi_gian"]:
@@ -401,7 +401,7 @@ class CauHinh:
                 raise _loi(khoa, gia_tri, "cot so nguyen can gia tri so nguyen")
             mien = mien_gia_tri.get(cot)
             if mien is not None and ((mien[0] is not None and gia_tri < mien[0])
-                                        or (mien[1] is not None and gia_tri > mien[1])):
+                                     or (mien[1] is not None and gia_tri > mien[1])):
                 raise _loi(khoa, gia_tri, f"nam ngoai mien gia tri {mien} cua cot")
             return
         if not isinstance(gia_tri, str) or not gia_tri.strip():
@@ -420,7 +420,7 @@ class CauHinh:
         khac = self._chuoi("chuan_hoa_danh_muc.gia_tri_khac", muc["gia_tri_khac"])
         if khac in hop_le:
             raise _loi("chuan_hoa_danh_muc.gia_tri_khac", khac,
-                        "khong duoc trung voi mot loai hop le")
+                       "khong duoc trung voi mot loai hop le")
 
     def _kiem_tra_ban_ghi_trung(self) -> None:
         """Kiem tra khoa su kien va khoa xung dot cua buoc loai trung."""
@@ -429,23 +429,23 @@ class CauHinh:
         thua = [k for k in muc if k not in cac_khoa]
         if thua:
             raise _loi("ban_ghi_trung", list(muc),
-                        f"khoa {thua} khong duoc dung (quy tac trung chi so khop chinh xac)")
+                       f"khoa {thua} khong duoc dung (quy tac trung chi so khop chinh xac)")
         su_kien = self._danh_sach_chuoi("ban_ghi_trung.khoa_su_kien", muc["khoa_su_kien"])
         xung_dot = self._danh_sach_chuoi("ban_ghi_trung.khoa_xung_dot", muc["khoa_xung_dot"])
         cot_tg = self._chuoi("ban_ghi_trung.cot_thoi_gian", muc["cot_thoi_gian"])
         ma = self._chuoi("ban_ghi_trung.cot_ma_ban_ghi", muc["cot_ma_ban_ghi"])
         if cot_tg not in su_kien or cot_tg not in self._du_lieu["kieu_cot"]["thoi_gian"]:
             raise _loi("ban_ghi_trung.cot_thoi_gian", cot_tg,
-                        "phai la cot thoi gian va nam trong khoa_su_kien")
+                       "phai la cot thoi gian va nam trong khoa_su_kien")
         thieu = [c for c in su_kien if c not in self._cot_da_biet()]
         if thieu:
             raise _loi("ban_ghi_trung.khoa_su_kien", su_kien, f"cot {thieu} chua duoc khai bao")
         if ma in su_kien:
             raise _loi("ban_ghi_trung.cot_ma_ban_ghi", ma,
-                        "ma ban ghi khong duoc nam trong khoa su kien")
+                       "ma ban ghi khong duoc nam trong khoa su kien")
         if not set(xung_dot) < set(su_kien):
             raise _loi("ban_ghi_trung.khoa_xung_dot", xung_dot,
-                        "phai la tap con that su cua khoa_su_kien")
+                       "phai la tap con that su cua khoa_su_kien")
 
     def _kiem_tra_nghi_van_lap(self) -> None:
         """Kiem tra quy tac chuoi velocity lap va luoi khao sat do nhay."""
@@ -455,7 +455,7 @@ class CauHinh:
         if not isinstance(muc["bat"], bool):
             raise _loi("nghi_van_lap.bat", muc["bat"], "phai la true hoac false")
         mien = self._du_lieu["mien_gia_tri"].get(self._du_lieu["phan_tich"]["cot_toc_do"],
-                                                    [None, None])
+                                                 [None, None])
         toc_do = muc["toc_do"]
         if (not _la_so(toc_do) or (mien[0] is not None and toc_do < mien[0])
                 or (mien[1] is not None and toc_do > mien[1])):
@@ -465,10 +465,10 @@ class CauHinh:
                 raise _loi(f"nghi_van_lap.{khoa}", muc[khoa], "phai la so duong huu han")
         if not _la_so_nguyen(muc["so_thoi_diem_toi_thieu"]) or muc["so_thoi_diem_toi_thieu"] < 2:
             raise _loi("nghi_van_lap.so_thoi_diem_toi_thieu", muc["so_thoi_diem_toi_thieu"],
-                        "phai la so nguyen >= 2")
+                       "phai la so nguyen >= 2")
         if muc["thoi_luong_toi_thieu_phut"] * 60 < muc["khoang_cach_toi_da_giay"]:
             raise _loi("nghi_van_lap.thoi_luong_toi_thieu_phut", muc["thoi_luong_toi_thieu_phut"],
-                        "thoi luong toi thieu phai dai hon mot khoang cach toi da giua hai lan do")
+                       "thoi luong toi thieu phai dai hon mot khoang cach toi da giua hai lan do")
         luoi = muc["luoi_khao_sat"]
         cap_luoi = (("khoang_cach_giay", "khoang_cach_toi_da_giay"),
                     ("thoi_luong_phut", "thoi_luong_toi_thieu_phut"),
@@ -480,16 +480,16 @@ class CauHinh:
             if (not isinstance(gia_tri, list) or not gia_tri
                     or not all(_la_so(v) and v > 0 for v in gia_tri)):
                 raise _loi(f"nghi_van_lap.luoi_khao_sat.{khoa_luoi}", gia_tri,
-                            "phai la danh sach so duong khac rong")
+                           "phai la danh sach so duong khac rong")
             if muc[khoa_chon] not in gia_tri:
                 raise _loi(f"nghi_van_lap.{khoa_chon}", muc[khoa_chon],
-                            f"gia tri chon phai nam trong luoi_khao_sat.{khoa_luoi} {gia_tri}")
+                           f"gia tri chon phai nam trong luoi_khao_sat.{khoa_luoi} {gia_tri}")
 
     def _kiem_tra_phan_tich(self) -> None:
         """Kiem tra nguong un tac, ten cot phan tich va nguong nhom du mau."""
         muc = self._muc("phan_tich", (
             "nguong_un_tac", "cot_toc_do", "cot_cap_duong", "cot_loai_duong", "cot_ten_duong",
-            "cot_doan_duong", "nhom_du_mau", "toc_do_dang_nghi"))
+            "cot_doan_duong", "nhom_du_mau", "toc_do_dang_nghi", "tuyen_duong"))
         nguong = muc["nguong_un_tac"]
         if not _la_so(nguong) or nguong < 0:
             raise _loi("phan_tich.nguong_un_tac", nguong, "phai la so huu han, khong am")
@@ -503,20 +503,39 @@ class CauHinh:
                 raise _loi(f"phan_tich.{khoa}", cot[khoa], "cot chua duoc khai bao")
         if cot["cot_doan_duong"] != self._du_lieu["nguon"]["trang_thai"]["khoa"]:
             raise _loi("phan_tich.cot_doan_duong", cot["cot_doan_duong"],
-                        "phai trung voi nguon.trang_thai.khoa (cot dinh danh doan duong)")
+                       "phai trung voi nguon.trang_thai.khoa (cot dinh danh doan duong)")
         nhom = muc["nhom_du_mau"]
         if not isinstance(nhom, dict):
             raise _loi("phan_tich.nhom_du_mau", nhom, "phai la tu dien")
         for khoa in ("so_ban_ghi_toi_thieu", "so_doan_toi_thieu", "so_ngay_toi_thieu"):
             if not _la_so_nguyen(nhom.get(khoa)) or nhom[khoa] <= 0:
                 raise _loi(f"phan_tich.nhom_du_mau.{khoa}", nhom.get(khoa),
-                            "phai la so nguyen duong")
+                           "phai la so nguyen duong")
         self._danh_sach_chuoi("phan_tich.nhom_du_mau.nhom_khong_xep_hang",
-                                nhom.get("nhom_khong_xep_hang"), cho_phep_rong=True)
+                              nhom.get("nhom_khong_xep_hang"), cho_phep_rong=True)
         dang_nghi = muc["toc_do_dang_nghi"]
         if not isinstance(dang_nghi, list) or not all(_la_so(v) and v >= 0 for v in dang_nghi):
             raise _loi("phan_tich.toc_do_dang_nghi", dang_nghi,
-                        "phai la danh sach toc do khong am")
+                       "phai la danh sach toc do khong am")
+        tuyen = muc["tuyen_duong"]
+        if not isinstance(tuyen, dict):
+            raise _loi("phan_tich.tuyen_duong", tuyen, "phai la tu dien")
+        for khoa in ("so_ban_ghi_toi_thieu", "so_doan_toi_thieu", "so_tuyen"):
+            if not _la_so_nguyen(tuyen.get(khoa)) or tuyen[khoa] <= 0:
+                raise _loi(f"phan_tich.tuyen_duong.{khoa}", tuyen.get(khoa),
+                           "phai la so nguyen duong")
+        ten = tuyen.get("gop_ten")
+        if not isinstance(ten, dict) or set(ten) != {"thay_ky_tu", "bo_tien_to"}:
+            raise _loi("phan_tich.tuyen_duong.gop_ten", ten,
+                       "phai la tu dien co dung hai khoa thay_ky_tu, bo_tien_to")
+        thay = ten["thay_ky_tu"]
+        if not isinstance(thay, list) or not all(
+                isinstance(c, list) and len(c) == 2 and all(isinstance(k, str) and k for k in c)
+                for c in thay):
+            raise _loi("phan_tich.tuyen_duong.gop_ten.thay_ky_tu", thay,
+                       "phai la danh sach cap [chuoi cu, chuoi moi] khac rong")
+        self._danh_sach_chuoi("phan_tich.tuyen_duong.gop_ten.bo_tien_to", ten["bo_tien_to"],
+                              cho_phep_rong=True)
 
     def _kiem_tra_diem_nghen(self) -> None:
         """Kiem tra nguong doan du mau, so diem nghen va thu tu xep hang."""
@@ -524,15 +543,15 @@ class CauHinh:
             "so_lan_do_toi_thieu", "so_ngay_toi_thieu", "so_khung_gio_toi_thieu", "so_diem_nghen",
             "thu_tu_xep_hang"))
         for khoa in ("so_lan_do_toi_thieu", "so_ngay_toi_thieu", "so_khung_gio_toi_thieu",
-                        "so_diem_nghen"):
+                     "so_diem_nghen"):
             if not _la_so_nguyen(muc[khoa]) or muc[khoa] <= 0:
                 raise _loi(f"diem_nghen.{khoa}", muc[khoa], "phai la so nguyen duong")
         if muc["so_khung_gio_toi_thieu"] > 24:
             raise _loi("diem_nghen.so_khung_gio_toi_thieu", muc["so_khung_gio_toi_thieu"],
-                        "khong vuot qua 24 gio")
+                       "khong vuot qua 24 gio")
         if muc["so_lan_do_toi_thieu"] < muc["so_ngay_toi_thieu"]:
             raise _loi("diem_nghen.so_lan_do_toi_thieu", muc["so_lan_do_toi_thieu"],
-                        "phai >= so_ngay_toi_thieu (moi ngay quan sat co it nhat mot lan do)")
+                       "phai >= so_ngay_toi_thieu (moi ngay quan sat co it nhat mot lan do)")
         thu_tu = muc["thu_tu_xep_hang"]
         if not isinstance(thu_tu, list) or not thu_tu:
             raise _loi("diem_nghen.thu_tu_xep_hang", thu_tu, "phai la danh sach [cot, giam|tang]")
@@ -541,8 +560,8 @@ class CauHinh:
             if (not isinstance(cap, list) or len(cap) != 2 or cap[0] not in self.COT_XEP_HANG_DOAN
                     or cap[1] not in ("giam", "tang") or cap[0] in da_gap):
                 raise _loi("diem_nghen.thu_tu_xep_hang", cap,
-                            f"moi phan tu la [cot, giam|tang] khong lap, cot thuoc "
-                            f"{list(self.COT_XEP_HANG_DOAN)}")
+                           f"moi phan tu la [cot, giam|tang] khong lap, cot thuoc "
+                           f"{list(self.COT_XEP_HANG_DOAN)}")
             da_gap.add(cap[0])
 
     def _kiem_tra_bieu_do(self) -> None:
@@ -554,6 +573,6 @@ class CauHinh:
         if not isinstance(mau, list) or len(mau) < 2:
             raise _loi("bieu_do.mau", mau, "can it nhat 2 ma mau")
         for khoa, gia_tri in [("mau", m) for m in mau] + [("mau_phu", muc["mau_phu"]),
-                                                            ("mau_chu", muc["mau_chu"])]:
+                                                          ("mau_chu", muc["mau_chu"])]:
             if not isinstance(gia_tri, str) or not MAU_HEX.match(gia_tri):
                 raise _loi(f"bieu_do.{khoa}", gia_tri, "phai la ma mau dang #RRGGBB")
