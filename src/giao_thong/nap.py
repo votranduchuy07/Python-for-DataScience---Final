@@ -22,7 +22,7 @@ nhat_ky = logging.getLogger(__name__)
 
 
 def _ve_chuoi(df: pd.DataFrame) -> pd.DataFrame:
-    """Doi moi o thanh chuoi, giu nguyen o thieu (khong bien NaN thanh 'nan')."""
+    """Chuyen moi o ve chuoi, giu nguyen gia tri thieu (khong bien NaN thanh 'nan')."""
     return df.astype(object).where(df.notna(), None).map(
         lambda gia_tri: None if gia_tri is None else str(gia_tri)
     )
@@ -37,7 +37,13 @@ class NapCsv(NguonDuLieu):
         return "csv"
 
     def doc(self) -> pd.DataFrame:
-        """Doc tep CSV; o rong thanh gia tri thieu.
+        """Doc tep CSV.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            Bang du lieu tho, o rong duoc doc thanh gia tri thieu.
 
         Ngoai le:
             DuLieuRongError: khi tep khong co dong du lieu nao.
@@ -50,7 +56,7 @@ class NapCsv(NguonDuLieu):
 
 
 class NapJson(NguonDuLieu):
-    """Doc tep JSON dang danh sach ban ghi (co the long nhau) roi lam phang."""
+    """Doc mot tep JSON dang danh sach ban ghi (co the long nhau) va lam phang."""
 
     @property
     def loai(self) -> str:
@@ -58,7 +64,13 @@ class NapJson(NguonDuLieu):
         return "json"
 
     def doc(self) -> pd.DataFrame:
-        """Doc tep JSON dang danh sach ban ghi hoac tu dien co khoa 'data'.
+        """Doc tep JSON, chap nhan danh sach ban ghi hoac tu dien co khoa 'data'.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            Bang du lieu tho da lam phang, moi o la chuoi.
 
         Ngoai le:
             DuLieuRongError: khi tep khong co ban ghi nao.
@@ -72,15 +84,23 @@ class NapJson(NguonDuLieu):
         return _ve_chuoi(pd.json_normalize(noi_dung))
 
 class HopNhatNguon:
-    """Ghep bang trang thai toc do voi bang doan duong theo khoa.
+    """Ghep bang trang thai toc do voi bang doan duong theo khoa va dem khoa khong khop.
 
-    Khoa duoc bo khoang trang truoc khi so, va khoa thieu khong bao gio ghep voi nhau. Hai dong
-    doan duong trung khoa chi duoc gop khi thong tin giong het; neu khac thi bao XungDotKhoaError
-    chu khong tu y giu dong dau. Khoa doan trung o day khac voi ban ghi do trung (LoaiBanGhiTrung).
-    """
+    Khoa duoc chuan hoa (bo khoang trang, chuoi rong thanh thieu) TRUOC khi kiem tra trung.
+    Khoa thieu khong bao gio duoc ghep voi khoa thieu. Cac dong doan duong cung khoa chi duoc
+    gop khi moi thong tin (sau chuan hoa khoang trang) giong nhau; neu khac nhau thi phat
+    XungDotKhoaError thay vi tuy tien giu dong dau. Khoa doan trung (bang tra cuu) khac voi su
+    kien do trung (buoc LoaiBanGhiTrung) va duoc dem rieng. """
 
     def __init__(self, cau_hinh: CauHinh) -> None:
-        """Tao bo hop nhat tu muc 'nguon' cua cau hinh."""
+        """Tao bo hop nhat.
+
+        Tham so:
+            cau_hinh: cau hinh chua muc 'nguon'.
+
+        Tra ve:
+            None.
+        """
         self._nguon = cau_hinh["nguon"]
         self.so_khoa_mo_coi = 0
         self.so_khoa_trai_thieu = 0
@@ -90,12 +110,19 @@ class HopNhatNguon:
 
     @staticmethod
     def chuan_hoa_khoa(cot: pd.Series) -> pd.Series:
-        """Bo khoang trang hai dau khoa; chuoi rong hoac thieu thanh None."""
+        """Bo khoang trang hai dau cua khoa; chuoi rong hoac thieu thanh None.
+
+        Tham so:
+            cot: cot khoa dang chuoi.
+
+        Tra ve:
+            Cot khoa da chuan hoa (kieu object).
+        """
         sach = cot.astype(object).map(lambda v: v.strip() if isinstance(v, str) else v)
         return sach.where(sach.notna() & (sach != ""), None)
 
     def _gop_doan_trung(self, phai: pd.DataFrame) -> pd.DataFrame:
-        """Gop cac dong doan duong trung khoa neu giong nhau, khac nhau thi bao XungDotKhoaError."""
+        """Gop dong doan duong trung khoa neu tuong duong, nguoc lai phat XungDotKhoaError."""
         trung = phai.duplicated("_khoa_doan_duong", keep=False)
         self.so_dong_doan_trung_tuong_duong = 0
         if not trung.any():
@@ -114,18 +141,19 @@ class HopNhatNguon:
     def hop_nhat(self, trang_thai: pd.DataFrame, doan_duong: pd.DataFrame) -> pd.DataFrame:
         """Ghep trai bang trang thai voi bang doan duong.
 
-        Dong co khoa thieu hoac khong tim thay doan duong van duoc giu, cot doan duong de trong.
+        Dong trang thai co khoa khong co trong bang doan duong, hoac khoa thieu (khoa mo coi),
+        van duoc giu, cac cot cua doan duong de trong; khau lam sach xu ly nhu gia tri thieu.
 
         Tham so:
             trang_thai: bang trang thai toc do (khong bi sua).
-            doan_duong: bang doan duong (khong bi sua).
+            doan_duong: bang thong tin doan duong (khong bi sua).
 
         Tra ve:
-            Bang hop nhat, cung so dong voi bang trang thai.
+            Bang hop nhat, so dong bang so dong cua bang trang thai.
 
         Ngoai le:
             ThieuCotError: khi mot bang thieu cot khoa.
-            XungDotKhoaError: khi bang doan duong co khoa trung ma thong tin khac nhau.
+            XungDotKhoaError: khi bang doan duong co khoa trung voi thong tin khac nhau.
         """
         khoa_trai = self._nguon["trang_thai"]["khoa"]
         khoa_phai = self._nguon["doan_duong"]["khoa"]
@@ -159,7 +187,7 @@ class HopNhatNguon:
 
 
 class BoNapDuLieu:
-    """Tim tep trong duong dan, chon lop nap theo duoi tep va hop nhat hai nguon."""
+    """Tim cac tep trong duong dan, chon lop nap theo duoi tep va hop nhat hai nguon."""
 
     LOP_NAP: dict[str, type[NguonDuLieu]] = {".csv": NapCsv, ".json": NapJson}
 
@@ -168,7 +196,10 @@ class BoNapDuLieu:
 
         Tham so:
             cau_hinh: cau hinh chua muc 'nguon'.
-            bo_hop_nhat: bo ghep hai bang; mac dinh tao tu cau_hinh.
+            bo_hop_nhat: doi tuong ghep hai bang; mac dinh tao moi tu cau_hinh.
+
+        Tra ve:
+            None.
         """
         self._cau_hinh = cau_hinh
         self.bo_hop_nhat = bo_hop_nhat or HopNhatNguon(cau_hinh)
@@ -177,7 +208,13 @@ class BoNapDuLieu:
 
     @classmethod
     def tao_nguon(cls, duong_dan: str | Path) -> NguonDuLieu:
-        """Tao doi tuong nguon hop voi duoi tep.
+        """Tao doi tuong nguon phu hop voi duoi tep.
+
+        Tham so:
+            duong_dan: duong dan toi tep.
+
+        Tra ve:
+            Doi tuong lop con cua NguonDuLieu.
 
         Ngoai le:
             DinhDangKhongHoTroError: khi duoi tep chua duoc ho tro.
@@ -188,17 +225,17 @@ class BoNapDuLieu:
         return cls.LOP_NAP[duoi](duong_dan)
 
     def nap(self, duong_dan: str | Path) -> pd.DataFrame:
-        """Nap mot tep, hoac nap va hop nhat cac tep trong mot thu muc.
+        """Nap mot tep, hoac nap va hop nhat moi tep trong mot thu muc.
 
         Tham so:
-            duong_dan: mot tep, hoac thu muc chua tep doan duong va tep trang thai.
+            duong_dan: duong dan toi mot tep, hoac thu muc chua tep doan duong va tep trang thai.
 
         Tra ve:
-            Bang du lieu tho (da hop nhat neu la thu muc).
+            Bang du lieu tho (da hop nhat neu duong_dan la thu muc).
 
         Ngoai le:
             TepKhongTonTaiError: khi duong dan khong ton tai hoac thu muc thieu mot nguon.
-            DinhDangKhongHoTroError: khi duoi tep chua duoc ho tro.
+            DinhDangKhongHoTroError: khi tep co duoi chua ho tro.
         """
         duong_dan = Path(duong_dan)
         if duong_dan.is_file():
@@ -214,7 +251,7 @@ class BoNapDuLieu:
         return self.bo_hop_nhat.hop_nhat(bang["trang_thai"], bang["doan_duong"])
 
     def _nap_theo_vai_tro(self, thu_muc: Path) -> dict[str, pd.DataFrame]:
-        """Doc cac tep trong thu muc va gan vai tro cho tung tep theo tap cot."""
+        """Doc moi tep ho tro trong thu muc va gan vai tro theo tap cot nhan dien."""
         bang: dict[str, pd.DataFrame] = {}
         self.nguon_da_doc, self.so_dong_moi_nguon = [], {}
         for tep in sorted(thu_muc.iterdir()):
@@ -239,17 +276,17 @@ class BoNapDuLieu:
 
 
 def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
-    """Nap du lieu tho tu mot tep, hoac tu thu muc chua hai nguon roi hop nhat.
+    """Nap du lieu tho tu mot tep hoac tu thu muc chua hai nguon roi hop nhat.
 
     Tham so:
-        duong_dan: tep CSV/JSON, hoac thu muc chua tep doan duong va tep trang thai.
+        duong_dan: tep CSV/JSON, hoac thu muc chua tep doan duong va tep trang thai toc do.
 
     Tra ve:
-        Bang du lieu tho, moi o la chuoi hoac gia tri thieu.
+        Bang du lieu tho, moi o la chuoi hoac gia tri thieu; khong ghi tep nao.
 
     Ngoai le:
         TepKhongTonTaiError: khi duong dan khong ton tai hoac thieu nguon.
-        DinhDangKhongHoTroError: khi duoi tep chua duoc ho tro.
+        DinhDangKhongHoTroError: khi tep co duoi chua ho tro.
         DuLieuRongError: khi tep khong co dong du lieu nao.
     """
     return BoNapDuLieu(CauHinh.mac_dinh()).nap(duong_dan)

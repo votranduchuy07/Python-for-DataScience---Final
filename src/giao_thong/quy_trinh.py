@@ -24,15 +24,22 @@ nhat_ky = logging.getLogger(__name__)
 
 
 class QuyTrinh:
-    """Chay lan luot cac giai doan nap, lam-sach, phan-tich, bieu-do.
+    """Chay tung giai doan nap, lam-sach, phan-tich, bieu-do; giao tiep qua tep trung gian.
 
-    Cac giai doan noi voi nhau qua tep trung gian trong data/interim va data/processed.
+    Giai doan sau doc ket qua cua giai doan truoc tu data/interim va data/processed.
     """
 
     GIAI_DOAN: ClassVar[tuple[str, ...]] = ("nap", "lam-sach", "phan-tich", "bieu-do")
 
     def __init__(self, cau_hinh: CauHinh) -> None:
-        """Tao quy trinh tu cau hinh du an."""
+        """Tao quy trinh.
+
+        Tham so:
+            cau_hinh: cau hinh du an (cung la cau hinh ma sau ham cong khai dang dung).
+
+        Tra ve:
+            None.
+        """
         self._cau_hinh = cau_hinh
         self._bat_dau = time.perf_counter()
         random.seed(cau_hinh.seed)
@@ -71,14 +78,28 @@ class QuyTrinh:
         return self._cau_hinh.tuong_doi(thu_muc / ten_tep)
 
     def chay(self, giai_doan: str) -> None:
-        """Chay mot giai doan theo ten (mot trong GIAI_DOAN)."""
+        """Chay mot giai doan theo ten.
+
+        Tham so:
+            giai_doan: mot trong GIAI_DOAN.
+
+        Tra ve:
+            None.
+        """
         nhat_ky.info("=== Bat dau giai doan %s", giai_doan)
         {"nap": self.nap, "lam-sach": self.lam_sach, "phan-tich": self.phan_tich,
          "bieu-do": self.bieu_do}[giai_doan]()
         nhat_ky.info("=== Xong giai doan %s", giai_doan)
 
     def nap(self) -> None:
-        """Nap va hop nhat du lieu tho, ghi bang hop nhat vao data/interim."""
+        """Nap va hop nhat du lieu tho, ghi bang hop nhat vao data/interim.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            None.
+        """
         bo_nap = BoNapDuLieu(self._cau_hinh)
         df = bo_nap.nap(self._cau_hinh.duong_dan("raw"))
         duong_dan = self._cau_hinh.duong_dan("du_lieu_hop_nhat")
@@ -101,7 +122,14 @@ class QuyTrinh:
                      bo_nap.bo_hop_nhat.so_khoa_mo_coi, self._cau_hinh.tuong_doi(duong_dan))
 
     def lam_sach(self) -> None:
-        """Lam sach bang hop nhat, ghi bang sach, thong ke va bang khuyet tat."""
+        """Lam sach bang hop nhat, ghi bang sach, thong ke va bang khuyet tat.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            None.
+        """
         truoc = self._doc_bang("du_lieu_hop_nhat", "nap")
         sau = lam_sach(truoc)
         thong_ke = thong_ke_lam_sach(truoc, sau)
@@ -132,7 +160,14 @@ class QuyTrinh:
                      thong_ke, do_luong.chi_tiet)
 
     def phan_tich(self) -> None:
-        """Tong hop bang sach, tra loi cau hoi, kiem tra do on dinh va ghi cac bang ket qua."""
+        """Tong hop bang sach, tra loi cau hoi va kiem chung do on dinh, ghi bang ket qua.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            None.
+        """
         sau = self._doc_bang("du_lieu_sach", "lam-sach")
         giu_toan_bo = self._doc_bang("du_lieu_sach_chua_loc_lap", "lam-sach")
         t = self._cau_hinh["phan_tich"]
@@ -165,7 +200,14 @@ class QuyTrinh:
                      "ra %d bang; ket qua %s", len(sau), len(bang), ket_qua)
 
     def bieu_do(self) -> None:
-        """Ve bieu do roi ghi ket_qua/tom_tat.json."""
+        """Ve bieu do tra loi cau hoi, do nhay va khuyet tat, roi ghi ket_qua/tom_tat.json.
+
+        Tham so:
+            (khong co)
+
+        Tra ve:
+            None.
+        """
         truoc = self._doc_bang("du_lieu_hop_nhat", "nap")
         sau = self._doc_bang("du_lieu_sach", "lam-sach")
         thong_ke = self._doc_json("thong_ke_lam_sach", "lam-sach")
@@ -178,10 +220,13 @@ class QuyTrinh:
         self.ghi_tom_tat([self._cau_hinh.tuong_doi(h) for h in hinh])
 
     def ghi_tom_tat(self, hinh: list[str]) -> None:
-        """Gom ket qua cac giai doan vao ket_qua/tom_tat.json.
+        """Gom ket qua cac giai doan thanh ket_qua/tom_tat.json.
 
         Tham so:
-            hinh: duong dan tuong doi cua cac bieu do da ve.
+            hinh: danh sach duong dan tuong doi cua cac bieu do.
+
+        Tra ve:
+            None.
         """
         nguon = self._doc_json("thong_tin_nguon", "nap")
         thong_ke = self._doc_json("thong_ke_lam_sach", "lam-sach")
