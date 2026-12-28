@@ -47,10 +47,20 @@ git clone https://github.com/votranduchuy07/Python-for-DataScience---Final.git
 cd Python-for-DataScience---Final
 ```
 
-Dữ liệu thô đã có sẵn trong `data/raw/`, không cần tải thêm. Nguồn tải gốc nằm ở mục
-"Nguon du lieu".
+**Bước 2. Tải dữ liệu thô.** Kho GitHub không chứa dữ liệu. Tải hai tệp dưới đây (hoặc lấy từ thư mục
+`data/raw/` trong bài nộp):
 
-**Bước 2. Tạo môi trường ảo, cài thư viện và chạy toàn bộ.**
+- `segments.csv`: <https://www.kaggle.com/datasets/thanhnguyen2612/traffic-flow-data-in-ho-chi-minh-city-viet-nam?select=segments.csv>
+- `segment_status.csv`: <https://www.kaggle.com/datasets/thanhnguyen2612/traffic-flow-data-in-ho-chi-minh-city-viet-nam?select=segment_status.csv>
+
+Nếu tệp tải về ở dạng `.zip` thì giải nén, rồi chép cả hai tệp vào `data/raw/`, giữ nguyên tên:
+
+```text
+data/raw/segments.csv
+data/raw/segment_status.csv
+```
+
+**Bước 3. Tạo môi trường ảo, cài thư viện và chạy toàn bộ.**
 
 Windows:
 
@@ -140,12 +150,12 @@ pytest -q
     `-- tra_loi_cau_hoi.md
 ```
 
-Hai tệp dữ liệu gốc trong `data/raw/` đã có sẵn trên GitHub. Dữ liệu trung gian, dữ liệu sạch, bảng và
-biểu đồ được sinh ra khi chạy chương trình.
+`data/` và `ket_qua/` nằm trong `.gitignore`. Dữ liệu thô tải theo Bước 2 ở mục "Cach chay"; dữ liệu
+trung gian, dữ liệu sạch, bảng và biểu đồ được sinh ra khi chạy chương trình.
 
 ## Danh sach lop
 
-Chương trình có 42 lớp. Tên tệp tính từ `src/giao_thong/`.
+Chương trình có 39 lớp. Tên tệp tính từ `src/giao_thong/`.
 
 | Tên lớp | Tệp | Trách nhiệm |
 |---|---|---|
