@@ -581,39 +581,6 @@ class HinhSaiKieuTheoCot(HinhLoi):
         truc.set_title("Sai kiểu và ngoài miền hợp lệ theo cột (hai loại đếm riêng)")
         truc.legend(frameon=False, fontsize=10, loc="lower right")
 
-
-class HinhPhanBoTocDo(HinhLoi):
-    """Bieu do tan suat toc do truoc va sau lam sach, danh dau vung ngoai mien."""
-
-    def ve(self, hinh: Figure) -> None:
-        """Ve tan suat toc do truoc va sau lam sach.
-
-        Tham so:
-            hinh: doi tuong Figure rong.
-
-        Tra ve:
-            None.
-        """
-        truc = hinh.subplots()
-        cot = self._cau_hinh["phan_tich"]["cot_toc_do"]
-        cao = self._cau_hinh["mien_gia_tri"][cot][1]
-        truoc = self._do_luong.toc_do_tho().dropna()
-        sau = self._sau[cot].astype(float)
-        bien = np.arange(0, max(truoc.max(), cao) + 6, 5)
-        truc.axvspan(cao, bien[-1], color=self._kieu["mau_phu"], alpha=0.3, zorder=0,
-                     label=f"Ngoài miền hợp lệ (> {cao} km/h)")
-        truc.hist(truoc, bins=bien, histtype="step", linewidth=2, color=self._kieu["mau"][1],
-                  label=f"Trước làm sạch ({len(truoc):,} bản ghi)".replace(",", "."))
-        truc.hist(sau, bins=bien, histtype="step", linewidth=2, color=self._kieu["mau"][0],
-                  label=f"Sau làm sạch ({len(sau):,} bản ghi)".replace(",", "."))
-        truc.set_yscale("log")
-        truc.set_xlim(0, bien[-1])
-        truc.set_xlabel("Tốc độ (km/h), nhóm 5 km/h")
-        truc.set_ylabel("Số bản ghi (thang log)")
-        truc.set_title("Phân bố tốc độ trước và sau làm sạch")
-        truc.legend(frameon=False, fontsize=10)
-
-
 class HinhBanGhiTrungTheoThang(HinhLoi):
     """Cot ty le ban ghi trung su kien theo thang, kem so dong xung dot duoc giu lai."""
 
@@ -712,9 +679,7 @@ class BoVeBieuDo:
         co_trung = int(trung["so_ban_ghi_trung"].sum() + trung["so_dong_xung_dot"].sum()) > 0
         cac_lop = [
             ("h4_loi_tong_quan.png", HinhLoiTongQuan, True),
-            ("h6_loi_sai_kieu_theo_cot.png", HinhSaiKieuTheoCot, co_sai_kieu),
             ("h7_loi_phan_bo_toc_do.png", HinhPhanBoTocDo, True),
-            ("h9_loi_ban_ghi_trung_theo_thang.png", HinhBanGhiTrungTheoThang, co_trung),
         ]
         cac_hinh: list[BieuDo] = [lop(ten, cau_hinh, do_luong, sau, thong_ke)
                                   for ten, lop, can_ve in cac_lop if can_ve]
