@@ -1,4 +1,4 @@
-"""Lop va ham lam sach: chuyen kieu, chuan hoa danh muc, xu ly thieu, loai trung, loai chuoi lap."""
+"""Cac buoc lam sach: chuyen kieu, chuan hoa danh muc, xu ly thieu, loai trung, loai chuoi lap."""
 
 from __future__ import annotations
 
@@ -31,70 +31,48 @@ MAU_KHOANG_TRANG = re.compile(r"\s+")
 
 
 def _lam_trong_thanh_thieu(cot: pd.Series) -> pd.Series:
-    """Bien chuoi rong hoac chi co khoang trang thanh gia tri thieu."""
+    """Doi chuoi rong hoac chi co khoang trang thanh gia tri thieu."""
     chuoi = cot.astype(object)
     la_trong = chuoi.map(lambda v: isinstance(v, str) and v.strip() == "")
     return chuoi.where(~la_trong, None)
 
 
 class BuocLamSach(ABC):
-    """Mot buoc lam sach doc lap: nhan bang, tra ve bang moi va so o/dong da xu ly."""
+    """Mot buoc lam sach: nhan bang, tra ve bang moi va so o/dong da xu ly."""
 
     khoa_thong_ke: ClassVar[str] = ""
 
     def __init__(self, cau_hinh: CauHinh) -> None:
-        """Tao buoc lam sach.
-
-        Tham so:
-            cau_hinh: cau hinh chua tham so cua buoc.
-
-        Tra ve:
-            None.
-        """
+        """Tao buoc lam sach tu cau hinh."""
         self._cau_hinh = cau_hinh
         self.dong_bi_loai = 0
         self.chi_tiet: dict[str, int] = {}
 
     @abstractmethod
     def ap_dung(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
-        """Ap dung buoc lam sach len mot ban sao cua df.
-
-        Tham so:
-            df: bang dau vao (khong bi sua).
+        """Ap dung buoc nay len ban sao cua df (df khong bi sua).
 
         Tra ve:
-            Cap (bang moi, so o hoac so dong da xu ly).
+            (bang moi, so o hoac so dong da xu ly).
         """
 
     def __repr__(self) -> str:
-        """Chuoi mo ta buoc, dung trong nhat ky.
-
-        Tra ve:
-            Ten lop va khoa thong ke cua buoc.
-        """
+        """Tra ve ten lop va khoa thong ke cua buoc, dung khi ghi nhat ky."""
         return f"{type(self).__name__}(khoa_thong_ke='{self.khoa_thong_ke}')"
 
 
 class ChuyenKieuDuLieu(BuocLamSach):
-    """Chuyen cot so va cot thoi gian ve dung kieu; o sai kieu/ngoai mien thanh gia tri thieu.
+    """Dua cot so va cot thoi gian ve dung kieu; o sai kieu hoac ngoai mien thanh thieu.
 
-    Sai kieu: o co gia tri nhung khong phai so dang chuan (vd '20 km/h' phai doi don vi; 'abc',
-    '20 mph', 'inf', 3.5 o cot so nguyen thi khong doc duoc va thanh thieu). Ngoai mien: o doc
-    duoc thanh so nhung nam ngoai 'mien_gia_tri'.
-    Hai loai duoc dem rieng; chi so o sai kieu duoc tinh vao khoa 'kieu_sai'.
+    Sai kieu la o khong doc duoc thanh so (vd 'abc', '20 mph', 'inf', hay 3.5 o cot so nguyen).
+    Ngoai mien la doc duoc nhung nam ngoai 'mien_gia_tri'. Hai loai dem rieng, chi sai kieu
+    duoc tinh vao 'kieu_sai'.
     """
 
     khoa_thong_ke = "kieu_sai"
 
     def __init__(self, cau_hinh: CauHinh) -> None:
-        """Tao buoc chuyen kieu.
-
-        Tham so:
-            cau_hinh: cau hinh chua muc 'kieu_cot', 'mien_gia_tri', 'mui_gio'.
-
-        Tra ve:
-            None.
-        """
+        """Tao buoc chuyen kieu tu cac muc 'kieu_cot', 'mien_gia_tri', 'mui_gio'."""
         super().__init__(cau_hinh)
         self.so_sai_kieu_theo_cot: dict[str, int] = {}
         self.so_ngoai_mien_theo_cot: dict[str, int] = {}
@@ -102,20 +80,18 @@ class ChuyenKieuDuLieu(BuocLamSach):
     @staticmethod
     def doc_so(gia_tri: str, don_vi_hop_le: tuple[str, ...],
                la_so_nguyen: bool) -> tuple[object, str]:
-        """Doc mot chuoi so theo dinh dang chat che.
+        """Doc mot chuoi thanh so, chi nhan so viet day du (vd '12.5', '20 km/h').
 
-        Chi chap nhan chuoi khop DAY DU dang so (dau cham thap phan, vd '60', '-3', '12.5'),
-        co the kem MOT don vi nam trong `don_vi_hop_le` (vd '20 km/h'). Moi chuoi khac ('20 mph',
-        'abc1xyz', '10-20', '12,5', 'inf', '1e3') la sai kieu. So nguyen phai nguyen chinh xac va
-        nam trong pham vi int64; so thuc phai huu han.
+        Cac dang nhu '12,5', '10-20', 'inf', '1e3' hay don vi la deu tinh la sai kieu. So nguyen
+        phai nguyen chinh xac va nam trong int64.
 
         Tham so:
-            gia_tri: chuoi can doc (da bo o rong).
-            don_vi_hop_le: cac don vi da xac minh cho cot nay (so sanh khong phan biet hoa/thuong).
+            gia_tri: chuoi can doc.
+            don_vi_hop_le: cac don vi duoc chap nhan cho cot nay.
             la_so_nguyen: True neu cot la so nguyen.
 
         Tra ve:
-            Cap (gia tri int/float hoac None, trang thai 'hop_le' | 'doi_don_vi' | 'sai_kieu').
+            (gia tri hoac None, 'hop_le' | 'doi_don_vi' | 'sai_kieu').
         """
         khop = MAU_SO_DAY_DU.match(str(gia_tri).strip())
         if khop is None:
@@ -139,7 +115,7 @@ class ChuyenKieuDuLieu(BuocLamSach):
 
     @staticmethod
     def _tao_mang(gia_tri: list, la_so_nguyen: bool) -> pd.api.extensions.ExtensionArray:
-        """Tao mang Int64/Float64 co mat na; so nguyen khong di qua float (dung > 2**53)."""
+        """Tao mang Int64/Float64 co mat na; so nguyen khong di qua float de khoi mat chinh xac."""
         thieu = np.array([v is None for v in gia_tri], dtype=bool)
         if la_so_nguyen:
             so = np.array([0 if v is None else v for v in gia_tri], dtype=np.int64)
@@ -179,13 +155,10 @@ class ChuyenKieuDuLieu(BuocLamSach):
         return thoi_gian.dt.tz_convert(self._cau_hinh["mui_gio"]), int(sai.sum())
 
     def ap_dung(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
-        """Chuyen kieu cac cot khai bao trong muc 'kieu_cot' cua cau hinh.
-
-        Tham so:
-            df: bang dau vao, cot dang chuoi.
+        """Chuyen kieu cac cot khai bao trong 'kieu_cot'.
 
         Tra ve:
-            Cap (bang moi, so o sai kieu). So o ngoai mien nam trong chi_tiet['ngoai_mien'].
+            (bang moi, so o sai kieu); so o ngoai mien nam trong chi_tiet['ngoai_mien'].
         """
         ket_qua = df.copy()
         kieu = self._cau_hinh["kieu_cot"]
@@ -209,39 +182,30 @@ class ChuyenKieuDuLieu(BuocLamSach):
         return ket_qua, sum(self.so_sai_kieu_theo_cot.values())
 
 class XuLyGiaTriThieu(BuocLamSach):
-    """Xu ly o thieu theo tung cot: bo dong, dien hang so, dien trung vi nhom, hoac giu nguyen.
+    """Xu ly o thieu tung cot: bo dong, dien hang so, dien trung vi nhom hoac giu nguyen.
 
-    So tra ve chi gom o thieu DA xu ly (bo dong hoac dien). O thieu duoc chu dong giu lai
-    (cach 'giu_nguyen') duoc dem rieng trong chi_tiet['thieu_giu_lai'].
+    So tra ve chi tinh o da bo hoac da dien; o giu nguyen duoc dem rieng trong
+    chi_tiet['thieu_giu_lai'].
     """
 
     khoa_thong_ke = "gia_tri_thieu"
 
     def __init__(self, cau_hinh: CauHinh) -> None:
-        """Tao buoc xu ly gia tri thieu.
-
-        Tham so:
-            cau_hinh: cau hinh chua muc 'xu_ly_thieu'.
-
-        Tra ve:
-            None.
-        """
+        """Tao buoc xu ly thieu tu muc 'xu_ly_thieu'."""
         super().__init__(cau_hinh)
         self.so_xu_ly_theo_cot: dict[str, int] = {}
         self.so_giu_lai_theo_cot: dict[str, int] = {}
 
     def ap_dung(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
-        """Xu ly gia tri thieu theo muc 'xu_ly_thieu' cua cau hinh.
+        """Xu ly o thieu theo muc 'xu_ly_thieu' cua cau hinh.
 
-        Tham so:
-            df: bang dau vao da chuyen kieu.
+        Cot can dien trung vi ma thieu toan bo thi duoc giu nguyen va ghi canh bao.
 
         Tra ve:
-            Cap (bang moi, so o thieu da xu ly bang cach bo dong hoac dien gia tri).
+            (bang moi, so o thieu da bo hoac da dien).
 
         Ngoai le:
-            GiaTriDienKhongHopLeError: khi gia tri sau khi dien nam ngoai mien hop le.
-            (Cot can dien trung vi ma toan thieu thi giu nguyen o thieu va ghi canh bao.)
+            GiaTriDienKhongHopLeError: khi gia tri dien vao nam ngoai mien hop le.
         """
         quy_tac = {c: q for c, q in self._cau_hinh["xu_ly_thieu"].items() if c in df.columns}
         self.so_xu_ly_theo_cot, self.so_giu_lai_theo_cot = {}, {}
@@ -283,7 +247,7 @@ class XuLyGiaTriThieu(BuocLamSach):
         return ket_qua, tong
 
     def _kiem_tra_mien_sau_dien(self, cot: pd.Series, ten_cot: str) -> None:
-        """Bao loi neu gia tri sau khi dien nam ngoai mien hop le cua cot."""
+        """Bao loi neu gia tri vua dien nam ngoai mien hop le cua cot."""
         mien = self._cau_hinh["mien_gia_tri"].get(ten_cot)
         if mien is None:
             return
@@ -296,7 +260,7 @@ class XuLyGiaTriThieu(BuocLamSach):
 
     @staticmethod
     def _dien_trung_vi(df: pd.DataFrame, ten_cot: str, cot_nhom: str) -> pd.Series:
-        """Dien trung vi theo nhom, thieu nhom dung trung vi chung; toan thieu thi giu nguyen."""
+        """Dien trung vi theo nhom (thieu nhom thi lay trung vi chung); toan thieu thi de nguyen."""
         cot = df[ten_cot].astype(float)
         if not cot.isna().any() or cot.isna().all():
             return cot
@@ -306,27 +270,20 @@ class XuLyGiaTriThieu(BuocLamSach):
         return cot.fillna(trung_vi_chung)
 
 class ChuanHoaDanhMuc(BuocLamSach):
-    """Dua cac bien the viet khac nhau cua cung mot danh muc ve mot dang chuan."""
+    """Dua cac cach viet khac nhau cua cung mot danh muc ve mot dang chuan."""
 
     khoa_thong_ke = "danh_muc_chuan_hoa"
 
     @staticmethod
     def chuan_hoa_chuoi(gia_tri: object) -> object:
-        """Chuan hoa Unicode NFC, gop khoang trang lien tiep, bo khoang trang hai dau.
-
-        Tham so:
-            gia_tri: mot o bat ky.
-
-        Tra ve:
-            Chuoi da chuan hoa, hoac None neu o rong hay thieu.
-        """
+        """Chuan hoa Unicode NFC va gop khoang trang; o rong hoac thieu tra ve None."""
         if not isinstance(gia_tri, str):
             return None
         chuoi = MAU_KHOANG_TRANG.sub(" ", unicodedata.normalize("NFC", gia_tri)).strip()
         return chuoi or None
 
     def _gop_bien_the_ten(self, cot: pd.Series) -> pd.Series:
-        """Gop bien the ten duong (NFC, khoang trang, hoa/thuong) ve dang pho bien nhat."""
+        """Gop cac bien the ten duong (NFC, khoang trang, hoa/thuong) ve dang gap nhieu nhat."""
         sach = cot.astype(object).map(self.chuan_hoa_chuoi)
         khoa = sach.map(lambda v: v.casefold() if isinstance(v, str) else None)
         dem = pd.DataFrame({"khoa": khoa, "dang": sach}).dropna().value_counts().reset_index()
@@ -335,7 +292,7 @@ class ChuanHoaDanhMuc(BuocLamSach):
         return khoa.map(dang_chuan).astype(object).where(sach.notna(), None)
 
     def _gop_loai(self, cot: pd.Series) -> pd.Series:
-        """Chuan hoa loai duong; gia tri ngoai danh sach hop le thanh nhan khac."""
+        """Chuan hoa loai duong; gia tri khong co trong danh sach thi doi thanh nhan khac."""
         tham_so = self._cau_hinh["chuan_hoa_danh_muc"]
         sach = cot.astype(object).map(self.chuan_hoa_chuoi).map(
             lambda v: v.lower() if isinstance(v, str) else None)
@@ -343,13 +300,10 @@ class ChuanHoaDanhMuc(BuocLamSach):
         return sach.where(hop_le, tham_so["gia_tri_khac"])
 
     def ap_dung(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
-        """Chuan hoa cot ten va cot loai khai bao trong muc 'chuan_hoa_danh_muc'.
-
-        Tham so:
-            df: bang dau vao.
+        """Chuan hoa cot ten va cot loai khai bao trong 'chuan_hoa_danh_muc'.
 
         Tra ve:
-            Cap (bang moi, so o co gia tri bi doi sang dang chuan).
+            (bang moi, so o bi doi sang dang chuan).
         """
         ket_qua = df.copy()
         tham_so = self._cau_hinh["chuan_hoa_danh_muc"]
@@ -369,59 +323,35 @@ class ChuanHoaDanhMuc(BuocLamSach):
         return ket_qua, tong
 
 class LoaiBanGhiTrung(BuocLamSach):
-    """Loai ban ghi trung su kien do: trung CHINH XAC moi cot trong 'khoa_su_kien'.
+    """Loai ban ghi trung: trung chinh xac moi cot trong 'khoa_su_kien'.
 
-    Thoi gian so sanh chinh xac, khong lam tron. Hai lan do khac thoi diem nhung cung toc do
-    KHONG bi coi la trung. Dong cung 'khoa_xung_dot' (cung doan, cung thoi diem) nhung khac toc
-    do la xung dot: duoc giu lai ca hai va chi dem de ghi nhan.
+    Thoi gian so chinh xac, khong lam tron, nen hai lan do khac thoi diem ma cung toc do khong
+    bi coi la trung. Dong cung doan, cung thoi diem nhung khac toc do la xung dot: giu ca hai,
+    chi dem lai.
     """
 
     khoa_thong_ke = "ban_ghi_trung"
 
     def __init__(self, cau_hinh: CauHinh) -> None:
-        """Tao buoc loai trung.
-
-        Tham so:
-            cau_hinh: cau hinh chua muc 'ban_ghi_trung'.
-
-        Tra ve:
-            None.
-        """
+        """Tao buoc loai trung tu muc 'ban_ghi_trung'."""
         super().__init__(cau_hinh)
         self.danh_dau = pd.DataFrame(columns=["thoi_gian", "trung", "xung_dot"])
 
     def danh_dau_trung(self, df: pd.DataFrame) -> pd.Series:
-        """Danh dau dong trung su kien (True); dong dau tien cua moi nhom la False.
-
-        Tham so:
-            df: bang da chuyen kieu, da sap theo thoi gian.
-
-        Tra ve:
-            Cot logic cung chi so voi df.
-        """
+        """Danh dau True cho dong trung; dong dau tien cua moi nhom la False."""
         return df.duplicated(subset=self._cau_hinh["ban_ghi_trung"]["khoa_su_kien"],
                              keep="first")
 
     def danh_dau_xung_dot(self, df: pd.DataFrame) -> pd.Series:
-        """Danh dau moi dong thuoc nhom cung 'khoa_xung_dot' nhung khac gia tri do.
-
-        Tham so:
-            df: bang da bo dong trung su kien.
-
-        Tra ve:
-            Cot logic cung chi so voi df.
-        """
+        """Danh dau cac dong cung 'khoa_xung_dot' nhung khac gia tri do."""
         return df.duplicated(subset=self._cau_hinh["ban_ghi_trung"]["khoa_xung_dot"],
                              keep=False)
 
     def ap_dung(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
-        """Sap bang theo thoi gian (va ma ban ghi) roi bo cac dong trung su kien.
-
-        Tham so:
-            df: bang dau vao da chuyen kieu.
+        """Sap bang theo thoi gian (va ma ban ghi) roi bo cac dong trung.
 
         Tra ve:
-            Cap (bang moi, so dong trung da bo).
+            (bang moi, so dong trung da bo).
         """
         tham_so = self._cau_hinh["ban_ghi_trung"]
         cot_tg = tham_so["cot_thoi_gian"]
@@ -443,14 +373,13 @@ class LoaiBanGhiTrung(BuocLamSach):
         return ket_qua, self.dong_bi_loai
 
 class LoaiChuoiGiaTriLap(BuocLamSach):
-    """Loai cac dong thuoc chuoi lap keo dai cua mot gia tri toc do (nghi van gia tri bi ket).
+    """Loai cac chuoi lap keo dai cua mot toc do (nghi gia tri bi ket).
 
-    Chuoi = cac lan do lien tiep tren cung doan duong, cung toc do, moi lan cach lan truoc khong
-    qua 'khoang_cach_toi_da_giay'. Chuoi ket thuc khi doi doan, doi toc do, khoang cach vuot
-    nguong, thoi gian khong hop le hoac gap thoi diem xung dot (cung doan, cung thoi diem, khac
-    toc do; dong xung dot khong thuoc chuoi nao). Chi chuoi co toc do = 'toc_do', thoi luong
-    >= 'thoi_luong_toi_thieu_phut' va so thoi diem >= 'so_thoi_diem_toi_thieu' bi loai. Day la
-    du lieu nghi van bi loai theo gia dinh phan tich, khong phai loi do da xac nhan.
+    Mot chuoi la cac lan do lien tiep tren cung doan, cung toc do, moi lan cach nhau khong qua
+    'khoang_cach_toi_da_giay'. Chuoi ngat khi doi doan, doi toc do, khoang cach qua dai hoac gap
+    dong xung dot. Chi chuoi co toc do = 'toc_do', du dai ('thoi_luong_toi_thieu_phut') va du
+    so thoi diem ('so_thoi_diem_toi_thieu') moi bi loai. Day la du lieu nghi van bi loai theo
+    gia dinh phan tich, chua phai loi da xac nhan.
     """
 
     khoa_thong_ke = "nghi_van_lap"
@@ -460,14 +389,7 @@ class LoaiChuoiGiaTriLap(BuocLamSach):
         "so_lan_do", "so_thoi_diem", "ma_ly_do"]
 
     def __init__(self, cau_hinh: CauHinh) -> None:
-        """Tao buoc loai chuoi lap.
-
-        Tham so:
-            cau_hinh: cau hinh chua muc 'nghi_van_lap'.
-
-        Tra ve:
-            None.
-        """
+        """Tao buoc loai chuoi lap tu muc 'nghi_van_lap'."""
         super().__init__(cau_hinh)
         self.bang_vao = pd.DataFrame()
         self.bang_chuoi = pd.DataFrame(columns=self.COT_CHUOI)
@@ -475,7 +397,7 @@ class LoaiChuoiGiaTriLap(BuocLamSach):
                                               "bi_loai"])
 
     def _cot(self) -> tuple[str, str, str]:
-        """Ten cot doan duong, thoi gian, toc do lay tu cau hinh."""
+        """Ten cot doan duong, thoi gian va toc do lay tu cau hinh."""
         return (self._cau_hinh["phan_tich"]["cot_doan_duong"],
                 self._cau_hinh["ban_ghi_trung"]["cot_thoi_gian"],
                 self._cau_hinh["phan_tich"]["cot_toc_do"])
@@ -485,12 +407,12 @@ class LoaiChuoiGiaTriLap(BuocLamSach):
         """Tim moi chuoi cung toc do lien tiep tren tung doan duong.
 
         Tham so:
-            df: bang da chuyen kieu (khong can sap xep; khong bi sua).
-            khoang_cach_giay: khoang cach toi da giua hai lan do lien tiep trong mot chuoi.
+            df: bang da chuyen kieu, khong can sap xep (khong bi sua).
+            khoang_cach_giay: khoang cach toi da giua hai lan do lien tiep trong chuoi.
 
         Tra ve:
-            Bo ba (ma chuoi cua tung dong theo thu tu cua df, NaN neu dong la xung dot;
-            bang chuoi; mang danh dau dong xung dot theo thu tu cua df).
+            (ma chuoi cua tung dong, NaN neu la dong xung dot; bang chuoi; mang danh dau dong
+            xung dot), cung thu tu voi df.
         """
         cot_doan, cot_tg, cot_v = self._cot()
         bang = df[[cot_doan, cot_tg, cot_v]].reset_index(drop=True)
@@ -518,24 +440,18 @@ class LoaiChuoiGiaTriLap(BuocLamSach):
 
         Tham so:
             chuoi: bang chuoi tu tim_chuoi.
-            thoi_luong_phut: thoi luong toi thieu (phut), so sanh >=.
-            so_thoi_diem: so thoi diem do phan biet toi thieu, so sanh >=.
-
-        Tra ve:
-            Cot logic theo chi so cua bang chuoi.
+            thoi_luong_phut: thoi luong toi thieu, so sanh >=.
+            so_thoi_diem: so thoi diem toi thieu, so sanh >=.
         """
         return ((chuoi["toc_do"] == self._cau_hinh["nghi_van_lap"]["toc_do"])
                 & (chuoi["thoi_luong"] >= pd.Timedelta(minutes=thoi_luong_phut))
                 & (chuoi["so_thoi_diem"] >= so_thoi_diem))
 
     def ap_dung(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
-        """Loai cac dong thuoc chuoi nghi van (neu 'nghi_van_lap.bat' = true).
-
-        Tham so:
-            df: bang dau vao da bo trung (khong bi sua).
+        """Loai cac dong thuoc chuoi nghi van (khi 'nghi_van_lap.bat' = true).
 
         Tra ve:
-            Cap (bang moi giu nguyen thu tu dong con lai, so dong bi loai).
+            (bang moi giu nguyen thu tu dong, so dong bi loai).
         """
         tham_so = self._cau_hinh["nghi_van_lap"]
         cot_doan, cot_tg, cot_v = self._cot()
@@ -574,14 +490,7 @@ class BaoCaoLamSach:
         "gia_tri_thieu", "ban_ghi_trung", "kieu_sai", "danh_muc_chuan_hoa")
 
     def __init__(self, so_dong_vao: int) -> None:
-        """Tao bao cao rong.
-
-        Tham so:
-            so_dong_vao: so dong cua bang truoc lam sach.
-
-        Tra ve:
-            None.
-        """
+        """Tao bao cao rong voi so dong cua bang truoc lam sach."""
         self.so_dong_vao = so_dong_vao
         self.so_dong_ra = so_dong_vao
         self._dem = {khoa: 0 for khoa in self.KHOA}
@@ -595,10 +504,7 @@ class BaoCaoLamSach:
         Tham so:
             buoc: buoc vua chay.
             so_luong: so o hoac so dong buoc da xu ly.
-            so_dong_sau: so dong cua bang sau buoc.
-
-        Tra ve:
-            None.
+            so_dong_sau: so dong con lai sau buoc.
         """
         if buoc.khoa_thong_ke in self._dem:
             self._dem[buoc.khoa_thong_ke] += so_luong
@@ -612,40 +518,23 @@ class BaoCaoLamSach:
         self.so_dong_ra = so_dong_sau
 
     def __getitem__(self, khoa: str) -> int:
-        """Lay so luong cua mot loai khuyet tat, vi du bao_cao['kieu_sai'].
-
-        Tham so:
-            khoa: mot trong KHOA.
-
-        Tra ve:
-            So nguyen.
-        """
+        """Lay so luong cua mot loai khuyet tat, vd bao_cao['kieu_sai']."""
         return self._dem[khoa]
 
     def thanh_tu_dien(self) -> dict[str, int]:
-        """Tra ve tu dien bon khoa theo dung thu tu yeu cau.
-
-        Tham so:
-            (khong co)
-
-        Tra ve:
-            Tu dien {ten khuyet tat: so nguyen}.
-        """
+        """Tra ve tu dien bon khoa theo dung thu tu yeu cau."""
         return {khoa: int(self[khoa]) for khoa in self.KHOA}
 
 
 class BoLamSach:
-    """Chay lan luot cac buoc lam sach tren mot ban sao cua du lieu va lap bao cao."""
+    """Chay lan luot cac buoc lam sach tren ban sao du lieu va lap bao cao."""
 
     def __init__(self, cau_hinh: CauHinh, cac_buoc: list[BuocLamSach] | None = None) -> None:
         """Tao bo lam sach.
 
         Tham so:
-            cau_hinh: cau hinh cua du an.
-            cac_buoc: danh sach buoc theo thu tu chay; mac dinh la nam buoc chuan.
-
-        Tra ve:
-            None.
+            cau_hinh: cau hinh du an.
+            cac_buoc: cac buoc theo thu tu chay; mac dinh la nam buoc chuan.
         """
         self._cau_hinh = cau_hinh
         self._cac_buoc = cac_buoc if cac_buoc is not None else [
@@ -654,49 +543,34 @@ class BoLamSach:
         ]
 
     def __len__(self) -> int:
-        """So buoc lam sach.
-
-        Tra ve:
-            So nguyen.
-        """
+        """Tra ve so buoc lam sach."""
         return len(self._cac_buoc)
 
     def __iter__(self) -> Iterator[BuocLamSach]:
-        """Duyet cac buoc theo thu tu chay.
-
-        Tra ve:
-            Bo lap cac doi tuong BuocLamSach.
-        """
+        """Duyet cac buoc theo thu tu chay."""
         return iter(self._cac_buoc)
 
     def __repr__(self) -> str:
-        """Chuoi mo ta bo lam sach, dung trong nhat ky.
-
-        Tra ve:
-            So buoc va ten cac buoc.
-        """
+        """Tra ve so buoc va ten cac buoc, dung khi ghi nhat ky."""
         return f"BoLamSach({len(self)} buoc: {[type(b).__name__ for b in self]})"
 
     def _kiem_tra_cot_toan_thieu(self, df: pd.DataFrame) -> None:
-        """Phat CotToanGiaTriThieuError neu cot bat buoc thieu toan bo sau lam sach."""
+        """Bao CotToanGiaTriThieuError neu cot bat buoc bi thieu toan bo sau lam sach."""
         for ten_cot in self._cau_hinh["cot_bat_buoc"]:
             if df[ten_cot].isna().all():
                 raise CotToanGiaTriThieuError(
                     f"Cot bat buoc '{ten_cot}' khong co gia tri hop le nao (du lieu lam sach)")
 
     def lam_sach(self, df: pd.DataFrame) -> tuple[pd.DataFrame, BaoCaoLamSach]:
-        """Chay moi buoc lam sach.
-
-        Tham so:
-            df: bang du lieu tho (khong bi sua).
+        """Chay moi buoc lam sach tren df (df khong bi sua).
 
         Tra ve:
-            Cap (bang sach co chi so 0..n-1, bao cao lam sach).
+            (bang sach danh chi so lai tu 0, bao cao lam sach).
 
         Ngoai le:
-            DuLieuRongError: khi df khong co dong nao, hoac khong con dong hop le sau mot buoc.
+            DuLieuRongError: khi df rong hoac het dong hop le sau mot buoc.
             ThieuCotError: khi df thieu cot bat buoc.
-            CotToanGiaTriThieuError: khi cot bat buoc khong con gia tri hop le nao.
+            CotToanGiaTriThieuError: khi cot bat buoc khong con gia tri nao.
         """
         if df.empty:
             raise DuLieuRongError("Bang du lieu dau vao lam_sach khong co dong nao")
@@ -720,17 +594,10 @@ class BoLamSach:
 
 
 class DoLuongLoi:
-    """Do muc do tung khuyet tat tren bang tho, theo cot va theo thang, de bao cao va ve bieu do."""
+    """Do tung loai khuyet tat tren bang tho de lap bang bao cao va ve bieu do."""
 
     def __init__(self, truoc: pd.DataFrame, cau_hinh: CauHinh) -> None:
         """Chay bo lam sach tren bang tho va giu lai cac buoc de doc so lieu chi tiet.
-
-        Tham so:
-            truoc: bang du lieu tho (khong bi sua).
-            cau_hinh: cau hinh cua du an.
-
-        Tra ve:
-            None.
 
         Ngoai le:
             DuLieuRongError, ThieuCotError, CotToanGiaTriThieuError: nhu BoLamSach.lam_sach.
@@ -748,7 +615,7 @@ class DoLuongLoi:
 
     @property
     def chi_tiet(self) -> dict[str, int]:
-        """So lieu bo sung ngoai bon khoa: ngoai mien, thieu giu lai, xung dot, dong vao/ra."""
+        """So lieu bo sung: ngoai mien, thieu giu lai, xung dot, so dong vao/ra."""
         return {**self._bao_cao.chi_tiet, "so_dong_vao": self._bao_cao.so_dong_vao,
                 "so_dong_ra": self._bao_cao.so_dong_ra,
                 "dong_bi_loai_do_thieu": self._bao_cao.dong_bi_loai.get("gia_tri_thieu", 0),
@@ -757,14 +624,11 @@ class DoLuongLoi:
 
     @property
     def du_lieu_truoc_loc_lap(self) -> pd.DataFrame:
-        """Bang da lam sach nhung CHUA loai chuoi lap (kich ban giu toan bo de kiem chung)."""
+        """Bang da lam sach nhung chua loai chuoi lap, dung cho kich ban kiem chung."""
         return self._buoc["LoaiChuoiGiaTriLap"].bang_vao.reset_index(drop=True)
 
     def so_dong_theo_buoc(self) -> pd.DataFrame:
-        """So dong vao, ra va bi loai cua tung buoc lam sach.
-
-        Tham so:
-            (khong co)
+        """So dong vao, ra va bi loai cua tung buoc.
 
         Tra ve:
             Bang cot: buoc, so_dong_vao, so_dong_ra, so_dong_bi_loai, ly_do_loai.
@@ -772,14 +636,11 @@ class DoLuongLoi:
         return pd.DataFrame(self._bao_cao.lich_su)
 
     def bang_chuoi_nghi_van(self) -> pd.DataFrame:
-        """Bang truy vet cac chuoi lap bi loai (moi dong mot chuoi).
-
-        Tham so:
-            (khong co)
+        """Liet ke cac chuoi lap bi loai, moi dong mot chuoi.
 
         Tra ve:
             Bang cot: ma_chuoi, doan_duong, toc_do, bat_dau, ket_thuc, thoi_luong_phut,
-            so_lan_do, so_thoi_diem, ma_ly_do (thoi gian gio dia phuong, chuoi ISO den mili giay).
+            so_lan_do, so_thoi_diem, ma_ly_do (gio Viet Nam, chuoi ISO den mili giay).
         """
         bang = self._buoc["LoaiChuoiGiaTriLap"].bang_chuoi.copy()
         for cot in ("bat_dau", "ket_thuc"):
@@ -789,12 +650,9 @@ class DoLuongLoi:
         return bang
 
     def loai_lap_theo_nhom(self) -> pd.DataFrame:
-        """Thong ke dong toc do muc tieu truoc loc, bi loai va con giu theo nhom.
+        """Dem dong cua toc do muc tieu truoc loc, bi loai va con giu, theo tung nhom.
 
-        Cac nhom: 'gio' (du 24 gio), 'ngay', 'doan_duong' (chi gom cac doan co dong bi loai).
-
-        Tham so:
-            (khong co)
+        Nhom gom 'gio' (du 24 gio), 'ngay' va 'doan_duong' (chi cac doan co dong bi loai).
 
         Tra ve:
             Bang cot: nhom, gia_tri, so_ban_ghi, so_toc_do_lap, so_bi_loai, so_toc_do_lap_con_giu,
@@ -824,10 +682,10 @@ class DoLuongLoi:
                      "so_toc_do_lap_con_giu", "ty_le_bi_loai_pt"]]
 
     def thoi_luong_chuoi_dai_nhat(self, so_toc_do: int) -> pd.DataFrame:
-        """Thoi luong chuoi lap dai nhat cua cac toc do xuat hien nhieu nhat (khoang cach chon).
+        """Thoi luong chuoi lap dai nhat cua cac toc do gap nhieu nhat.
 
         Tham so:
-            so_toc_do: so gia tri toc do pho bien nhat can lay.
+            so_toc_do: so toc do pho bien nhat can lay.
 
         Tra ve:
             Bang cot: toc_do, so_ban_ghi, thoi_luong_dai_nhat_phut, sap theo toc do.
@@ -845,10 +703,7 @@ class DoLuongLoi:
                              }).sort_values("toc_do").reset_index(drop=True)
 
     def bang_loi_theo_cot(self) -> pd.DataFrame:
-        """Lap bang khuyet tat cua tung cot cua bang tho.
-
-        Tham so:
-            (khong co)
+        """Lap bang khuyet tat cho tung cot cua bang tho.
 
         Tra ve:
             Bang cot: cot, so_o_thieu_tho, ty_le_thieu_tho_pt, so_o_sai_kieu, so_o_ngoai_mien,
@@ -876,12 +731,7 @@ class DoLuongLoi:
         return pd.DataFrame(dong)
 
     def bang_toc_do_dang_nghi(self) -> pd.DataFrame:
-        """Thong ke rieng cac toc do hop le nhung dang khao sat them (0 va 1 km/h).
-
-        Cac dong nay KHONG bi coi la loi va khong bi loai.
-
-        Tham so:
-            (khong co)
+        """Thong ke rieng toc do 0 va 1 km/h: hop le, khong bi loai, nhung can xem them.
 
         Tra ve:
             Bang cot: toc_do_kmh, so_ban_ghi, ty_le_pt, so_doan_duong.
@@ -904,14 +754,14 @@ def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
     """Lam sach bang du lieu tho: chuyen kieu, chuan hoa danh muc, xu ly thieu, bo trung.
 
     Tham so:
-        df: bang du lieu tho tu nap_du_lieu; khong bi sua.
+        df: bang tho tu nap_du_lieu (khong bi sua).
 
     Tra ve:
-        Bang moi da lam sach; goi hai lan tren cung df cho cung ket qua. Cot khong thiet yeu
-        nhu max_velocity co the van con gia tri thieu (duoc chu dong giu lai).
+        Bang da lam sach; cung df thi luon cho cung ket qua. Cot khong thiet yeu nhu
+        max_velocity van co the con o thieu (co y giu lai).
 
     Ngoai le:
-        DuLieuRongError: khi df khong co dong nao hoac khong con dong hop le sau lam sach.
+        DuLieuRongError: khi df rong hoac khong con dong hop le sau lam sach.
         ThieuCotError: khi df thieu cot bat buoc.
         CotToanGiaTriThieuError: khi cot bat buoc toan gia tri thieu.
     """
@@ -919,18 +769,17 @@ def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def thong_ke_lam_sach(truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
-    """Dem so o/dong da xu ly cho tung loai khuyet tat giua bang truoc va sau lam sach.
+    """Dem so o/dong da xu ly cua tung loai khuyet tat giua bang truoc va sau lam sach.
 
     Tham so:
         truoc: bang du lieu tho.
-        sau: bang ket qua lam_sach(truoc).
+        sau: ket qua lam_sach(truoc).
 
     Tra ve:
-        Tu dien bon khoa gia_tri_thieu, ban_ghi_trung, kieu_sai, danh_muc_chuan_hoa (so nguyen).
+        Tu dien bon khoa gia_tri_thieu, ban_ghi_trung, kieu_sai, danh_muc_chuan_hoa.
 
     Ngoai le:
-        KhongKhopError: khi `sau` khac ket qua lam sach thuc su cua `truoc` (gia tri o, kieu,
-            ten cot, chi so hoac thu tu dong).
+        KhongKhopError: khi `sau` khac ket qua lam sach that cua `truoc`.
         DuLieuRongError, ThieuCotError, CotToanGiaTriThieuError: nhu lam_sach.
     """
     ket_qua, bao_cao = BoLamSach(CauHinh.mac_dinh()).lam_sach(truoc)

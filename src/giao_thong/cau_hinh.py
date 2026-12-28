@@ -1,4 +1,4 @@
-"""Doc tep cau_hinh.yaml, kiem tra cau truc, kieu va mien gia tri cua tung tham so."""
+"""Doc cau_hinh.yaml va kiem tra cau truc, kieu, mien gia tri cua tung tham so."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ MAU_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 def _loi(khoa: str, gia_tri: Any, mo_ta: str) -> CauHinhError:
-    """Tao ngoai le CauHinhError neu ro khoa, gia tri sai va yeu cau dung."""
+    """Tao CauHinhError, neu ro khoa, gia tri sai va yeu cau dung."""
     return CauHinhError(f"Cau hinh '{khoa}' = {gia_tri!r} khong hop le: {mo_ta}")
 
 
@@ -34,7 +34,7 @@ def _la_so_nguyen(gia_tri: Any) -> bool:
 
 
 class CauHinh:
-    """Giu toan bo tham so cua chuong trinh doc tu mot tep YAML, truy cap theo khoa."""
+    """Giu moi tham so cua chuong trinh doc tu tep YAML, lay ra theo khoa."""
 
     KHOA_BAT_BUOC: ClassVar[tuple[str, ...]] = (
         "nhom", "thanh_vien", "cau_hoi", "seed", "duong_dan", "nguon", "cot_bat_buoc",
@@ -62,14 +62,10 @@ class CauHinh:
 
         Tham so:
             du_lieu: tu dien doc tu YAML.
-            thu_muc_goc: thu muc goc kho, dung de giai duong dan tuong doi.
-
-        Tra ve:
-            None.
+            thu_muc_goc: thu muc goc cua kho, dung de giai duong dan tuong doi.
 
         Ngoai le:
-            CauHinhError: khi thieu khoa, sai kieu, sai mien gia tri hoac mau thuan giua cac
-                tham so; thong bao neu ro khoa va gia tri sai.
+            CauHinhError: khi thieu khoa, sai kieu, sai mien hoac cac tham so mau thuan nhau.
         """
         if not isinstance(du_lieu, dict):
             raise CauHinhError("Tep cau hinh phai la mot tu dien YAML")
@@ -85,12 +81,6 @@ class CauHinh:
     @classmethod
     def tu_tep(cls, duong_dan: str | Path) -> CauHinh:
         """Doc cau hinh tu tep YAML.
-
-        Tham so:
-            duong_dan: duong dan toi tep YAML.
-
-        Tra ve:
-            Doi tuong CauHinh.
 
         Ngoai le:
             CauHinhError: khi tep khong ton tai, sai cu phap YAML hoac co gia tri khong hop le.
@@ -108,12 +98,6 @@ class CauHinh:
     def dat_tep_mac_dinh(cls, duong_dan: str | Path) -> None:
         """Doi tep cau hinh ma cac ham cong khai se dung.
 
-        Tham so:
-            duong_dan: duong dan toi tep YAML moi.
-
-        Tra ve:
-            None.
-
         Ngoai le:
             CauHinhError: khi tep khong doc duoc hoac khong hop le.
         """
@@ -122,13 +106,7 @@ class CauHinh:
 
     @classmethod
     def mac_dinh(cls) -> CauHinh:
-        """Tra ve cau hinh dang dung (doc mot lan, dung lai cho cac lan sau).
-
-        Tham so:
-            (khong co)
-
-        Tra ve:
-            Doi tuong CauHinh.
+        """Tra ve cau hinh dang dung; chi doc tep lan dau, cac lan sau dung lai.
 
         Ngoai le:
             CauHinhError: khi tep cau hinh mac dinh khong doc duoc hoac khong hop le.
@@ -138,13 +116,7 @@ class CauHinh:
         return cls._ban_mac_dinh
 
     def __getitem__(self, khoa: str) -> Any:
-        """Lay gia tri theo khoa cap ngoai cung, vi du cau_hinh['seed'].
-
-        Tham so:
-            khoa: khoa cap ngoai cung.
-
-        Tra ve:
-            Gia tri tuong ung.
+        """Lay gia tri theo khoa cap ngoai cung, vd cau_hinh['seed'].
 
         Ngoai le:
             CauHinhError: khi khoa khong ton tai.
@@ -154,11 +126,7 @@ class CauHinh:
         return self._du_lieu[khoa]
 
     def __repr__(self) -> str:
-        """Chuoi mo ta cau hinh, dung trong nhat ky.
-
-        Tra ve:
-            Ten thu muc goc va so khoa.
-        """
+        """Tra ve thu muc goc va so khoa, dung khi ghi nhat ky."""
         return f"CauHinh(thu_muc_goc='{self._thu_muc_goc.name}', so_khoa={len(self._du_lieu)})"
 
     @property
@@ -167,16 +135,10 @@ class CauHinh:
         return int(self["seed"])
 
     def duong_dan(self, ten: str) -> Path:
-        """Giai mot duong dan trong muc 'duong_dan' thanh duong dan day du.
-
-        Tham so:
-            ten: ten khoa trong muc 'duong_dan', vi du 'raw'.
-
-        Tra ve:
-            Duong dan tinh tu thu muc goc kho.
+        """Doi mot khoa trong muc 'duong_dan' (vd 'raw') thanh duong dan day du.
 
         Ngoai le:
-            CauHinhError: khi khong co khoa `ten` trong muc 'duong_dan'.
+            CauHinhError: khi muc 'duong_dan' khong co khoa nay.
         """
         bang_duong_dan = self["duong_dan"]
         if ten not in bang_duong_dan:
@@ -184,14 +146,7 @@ class CauHinh:
         return self._thu_muc_goc / bang_duong_dan[ten]
 
     def tuong_doi(self, duong_dan: Path) -> str:
-        """Bieu dien duong dan duoi dang tuong doi so voi thu muc goc, dung dau '/'.
-
-        Tham so:
-            duong_dan: duong dan bat ky nam trong kho.
-
-        Tra ve:
-            Chuoi duong dan tuong doi.
-        """
+        """Viet duong dan dang tuong doi so voi thu muc goc, dung dau '/'."""
         try:
             return Path(duong_dan).resolve().relative_to(self._thu_muc_goc.resolve()).as_posix()
         except ValueError:
@@ -260,7 +215,7 @@ class CauHinh:
             raise _loi("mui_gio", mui_gio, "khong phai mui gio IANA hop le") from loi
 
     def _kiem_tra_duong_dan(self) -> None:
-        """Kiem tra duong dan tuong doi, nam trong du an va khong ghi vao raw/external."""
+        """Kiem tra duong dan la tuong doi, nam trong du an va khong ghi vao raw/external."""
         muc = self._muc("duong_dan", self.DUONG_DAN_DAU_VAO + self.DUONG_DAN_DAU_RA)
         goc = self._thu_muc_goc.resolve()
         tuyet_doi: dict[str, Path] = {}
@@ -340,7 +295,7 @@ class CauHinh:
                 raise _loi(khoa, mien, "can duoi khong duoc lon hon can tren")
 
     def _cot_da_biet(self) -> set[str]:
-        """Tap ten cot ma cau hinh khai bao o bat ky muc nao (dung de kiem tra tham chieu)."""
+        """Tap ten cot duoc khai bao o bat ky muc nao, dung de kiem tra tham chieu."""
         kieu = self._du_lieu["kieu_cot"]
         chuan_hoa = self._du_lieu["chuan_hoa_danh_muc"]
         cot = set(kieu["so_nguyen"]) | set(kieu["so_thuc"]) | set(kieu["thoi_gian"])
@@ -390,7 +345,7 @@ class CauHinh:
     @staticmethod
     def _kiem_tra_gia_tri_dien(cot: str, gia_tri: Any, kieu: dict, mien_gia_tri: dict,
                                chuan_hoa: dict) -> None:
-        """Kiem tra gia tri hang so dung de dien o thieu khop kieu va mien cua cot."""
+        """Kiem tra gia tri dien vao o thieu dung kieu va nam trong mien cua cot."""
         khoa = f"xu_ly_thieu.{cot}.gia_tri"
         if cot in kieu["thoi_gian"]:
             raise _loi(khoa, gia_tri, "khong dien hang so cho cot thoi gian")

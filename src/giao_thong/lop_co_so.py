@@ -9,7 +9,7 @@ import pandas as pd
 
 
 class LoiDoAn(Exception):
-    """Lop ngoai le goc cua chuong trinh; moi ngoai le chu dong phat ra deu ke thua lop nay."""
+    """Ngoai le goc cua chuong trinh; moi ngoai le rieng deu ke thua lop nay."""
 
 
 class CauHinhError(LoiDoAn):
@@ -33,15 +33,15 @@ class DuLieuRongError(LoiDoAn):
 
 
 class CotToanGiaTriThieuError(LoiDoAn):
-    """Mot cot can thiet chi chua gia tri thieu nen khong the xu ly."""
+    """Cot can thiet chi toan gia tri thieu nen khong xu ly duoc."""
 
 
 class GiaTriDienKhongHopLeError(LoiDoAn):
-    """Gia tri dien cho o thieu lam du lieu vi pham mien gia tri cua cot."""
+    """Gia tri dien vao o thieu nam ngoai mien hop le cua cot."""
 
 
 class XungDotKhoaError(LoiDoAn):
-    """Cung mot khoa xuat hien nhieu lan trong bang tra cuu voi thong tin khac nhau."""
+    """Mot khoa xuat hien nhieu lan trong bang tra cuu nhung thong tin khac nhau."""
 
 
 class KhongKhopError(LoiDoAn):
@@ -49,18 +49,15 @@ class KhongKhopError(LoiDoAn):
 
 
 def kiem_tra_cot(df: pd.DataFrame, cot_can: list[str], ten_bang: str = "du lieu") -> None:
-    """Kiem tra bang co du cac cot can thiet.
+    """Kiem tra bang co du cac cot bat buoc.
 
     Tham so:
         df: bang can kiem tra.
-        cot_can: danh sach ten cot phai co.
-        ten_bang: ten bang dung trong thong bao loi.
-
-    Tra ve:
-        None.
+        cot_can: cac cot phai co.
+        ten_bang: ten bang, dung trong thong bao loi.
 
     Ngoai le:
-        ThieuCotError: khi co it nhat mot cot trong `cot_can` khong co trong df.
+        ThieuCotError: khi thieu it nhat mot cot.
     """
     thieu = [cot for cot in cot_can if cot not in df.columns]
     if thieu:
@@ -68,19 +65,13 @@ def kiem_tra_cot(df: pd.DataFrame, cot_can: list[str], ten_bang: str = "du lieu"
 
 
 class NguonDuLieu(ABC):
-    """Mot nguon du lieu dang tep; moi loai tep la mot lop con cai de phuong thuc doc.
+    """Mot nguon du lieu dang tep; moi loai tep la mot lop con tu cai ham doc.
 
-    Gia tri doc vao duoc giu nguyen dang chuoi de khau lam sach tu kiem tra kieu.
+    Gia tri doc vao giu dang chuoi de buoc lam sach tu kiem tra kieu.
     """
 
     def __init__(self, duong_dan: str | Path) -> None:
-        """Khoi tao nguon tu duong dan tep.
-
-        Tham so:
-            duong_dan: duong dan toi tep du lieu.
-
-        Tra ve:
-            None.
+        """Tao nguon tu duong dan tep.
 
         Ngoai le:
             TepKhongTonTaiError: khi tep khong ton tai.
@@ -101,22 +92,12 @@ class NguonDuLieu(ABC):
 
     @abstractmethod
     def doc(self) -> pd.DataFrame:
-        """Doc toan bo tep thanh bang, moi o la chuoi hoac gia tri thieu.
-
-        Tham so:
-            (khong co)
-
-        Tra ve:
-            Bang du lieu tho.
+        """Doc ca tep thanh bang, moi o la chuoi hoac gia tri thieu.
 
         Ngoai le:
             DuLieuRongError: khi tep khong co dong du lieu nao.
         """
 
     def __repr__(self) -> str:
-        """Chuoi mo ta nguon, dung trong nhat ky.
-
-        Tra ve:
-            Ten lop va ten tep.
-        """
+        """Tra ve ten lop va ten tep, dung khi ghi nhat ky."""
         return f"{type(self).__name__}(duong_dan='{self._duong_dan.name}')"
