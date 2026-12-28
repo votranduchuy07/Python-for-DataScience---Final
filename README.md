@@ -236,8 +236,7 @@ thuộc chuỗi lặp).
 **Số liệu `thong_ke_lam_sach`:** `gia_tri_thieu` 270, `ban_ghi_trung` 0, `kieu_sai` 0,
 `danh_muc_chuan_hoa` 1.301. Số 270 gồm 107 ô `velocity`, 162 ô `length` và 1 ô `street_name`.
 
-Việc bỏ chuỗi 1 km/h là giả định của nhóm, chưa có nguồn nào xác nhận đó là lỗi đo. Bằng chứng đầy
-đủ nằm trong [tai_lieu/quyet_dinh_lam_sach.md](tai_lieu/quyet_dinh_lam_sach.md).
+Việc bỏ chuỗi 1 km/h là giả định của nhóm, chưa có nguồn nào xác nhận đó là lỗi đo. 
 
 ## Ket qua chinh
 
@@ -295,7 +294,7 @@ Khi gộp các đoạn theo tên đường (bảng `b17`, hình `h5`), Trương 
 - Nhóm ùn tắc nhiều nhất phụ thuộc cách xử lý số đo 1 km/h. Nếu giữ toàn bộ, cấp 2 đứng đầu với
   37,13% thay vì cấp 4. Cấp 4 chậm nhất và danh sách 10 điểm nghẽn thì không đổi.
 
-Câu trả lời đầy đủ nằm trong [tai_lieu/tra_loi_cau_hoi.md](tai_lieu/tra_loi_cau_hoi.md).
+
 
 ## Moi truong
 

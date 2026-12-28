@@ -39,7 +39,7 @@ dung cho kich ban kiem chung "giu toan bo".
 Gom 4 cot cua nguon 2 va 8 cot cua nguon 1 (khong co `created_at`, `updated_at` cua nguon 1).
 Du lieu sach **khong** dong nghia moi cot deu khong co NaN: chi cac cot thiet yeu (`segment_id`,
 `updated_at`, `velocity`, `street_level`) va cac cot duoc dien deu day du; `max_velocity` con
-82.237 o thieu duoc giu lai co chu dich.
+73.564 o thieu duoc giu lai co chu dich.
 Cot dan xuat duoc tao trong khau phan tich (`PhanTichTocDo`), khong luu vao tep:
 
 | Cot | Kieu | Don vi | Mien gia tri | Y nghia |
