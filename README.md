@@ -1,4 +1,4 @@
-# Phân tích hiệu năng lưu thông mạng lưới đường bộ Thành phố Hồ Chí Minh theo đoạn đường
+# Phân tích hiệu năng lưu thông mạng lưới đường bộ Thành phố Hồ Chí Minh theo tuyến đường
 
 Đồ án cuối kỳ môn MTH10605 – Python cho Khoa học Dữ liệu, Nhóm 22. Chương trình nạp hai bảng dữ
 liệu giao thông, làm sạch, tính thống kê và vẽ biểu đồ bằng một lệnh duy nhất.
