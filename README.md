@@ -25,7 +25,7 @@ tính). Đây là ngưỡng quy ước của nhóm, đặt tại `phan_tich.nguo
 Bộ dữ liệu [Traffic Flow data in Ho Chi Minh City, Viet Nam](https://www.kaggle.com/datasets/thanhnguyen2612/traffic-flow-data-in-ho-chi-minh-city-viet-nam)
 do Thanh Nguyen công bố trên Kaggle, phiên bản 6, giấy phép CC0 1.0. Nhóm dùng hai tệp:
 
-| Tệp | Mỗi dòng là | Số dòng | Số cột | Link tải |
+| Tệp | Mỗi dòng là | Số dòng | Số cột | Nguồn gốc |
 |---|---|---|---|---|
 | `segment_status.csv` | một lần đo vận tốc trên một đoạn đường | 90.938 | 4 | [Kaggle](https://www.kaggle.com/datasets/thanhnguyen2612/traffic-flow-data-in-ho-chi-minh-city-viet-nam?select=segment_status.csv) |
 | `segments.csv` | một đoạn đường: tên, cấp, loại, chiều dài, hai nút đầu cuối | 84.633 | 11 | [Kaggle](https://www.kaggle.com/datasets/thanhnguyen2612/traffic-flow-data-in-ho-chi-minh-city-viet-nam?select=segments.csv) |
@@ -47,13 +47,10 @@ git clone https://github.com/votranduchuy07/Python-for-DataScience---Final.git
 cd Python-for-DataScience---Final
 ```
 
-**Bước 2. Kiểm tra dữ liệu thô.** Thư mục `data/raw/` phải có `segments.csv` và
-`segment_status.csv`. Nếu thiếu, tải hai tệp dưới đây rồi chép vào `data/raw/`, giữ nguyên tên tệp:
+Dữ liệu thô đã có sẵn trong `data/raw/`, không cần tải thêm. Nguồn tải gốc nằm ở mục
+"Nguon du lieu".
 
-- `segments.csv`: <https://www.kaggle.com/datasets/thanhnguyen2612/traffic-flow-data-in-ho-chi-minh-city-viet-nam?select=segments.csv>
-- `segment_status.csv`: <https://www.kaggle.com/datasets/thanhnguyen2612/traffic-flow-data-in-ho-chi-minh-city-viet-nam?select=segment_status.csv>
-
-**Bước 3. Tạo môi trường ảo, cài thư viện và chạy toàn bộ.**
+**Bước 2. Tạo môi trường ảo, cài thư viện và chạy toàn bộ.**
 
 Windows:
 
@@ -143,7 +140,8 @@ pytest -q
     `-- tra_loi_cau_hoi.md
 ```
 
-`data/` và `ket_qua/` nằm trong `.gitignore`, nên bảng và biểu đồ chỉ xuất hiện sau khi chạy chương trình.
+Hai tệp dữ liệu gốc trong `data/raw/` đã có sẵn trên GitHub. Dữ liệu trung gian, dữ liệu sạch, bảng và
+biểu đồ được sinh ra khi chạy chương trình.
 
 ## Danh sach lop
 
@@ -297,8 +295,6 @@ Câu trả lời đầy đủ nằm trong [tai_lieu/tra_loi_cau_hoi.md](tai_lieu
 | Hệ điều hành | Phiên bản Python | Đã chạy thử |
 |---|---|---|
 | Windows 11 | 3.14.8 | Toàn bộ chương trình |
-| Linux | 3.14.6 | Toàn bộ chương trình và 176 ca kiểm thử |
-| Linux | 3.12 | 176 ca kiểm thử |
 
 Thư viện chính: pandas 3.1.1, NumPy 2.5.5, Matplotlib 3.11.2, PyYAML 6.0.3 và pytest 9.2.0. Danh sách
 đầy đủ nằm trong `requirements.txt`. Hạt giống ngẫu nhiên cố định `seed: 20262` trong `cau_hinh.yaml`.
