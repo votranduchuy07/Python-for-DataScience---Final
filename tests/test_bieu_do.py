@@ -40,13 +40,13 @@ def test_ve_bieu_do_thieu_cot_thoi_gian(bang_sach: pd.DataFrame, tmp_path: Path)
         ve_bieu_do(bang_sach.drop(columns=["updated_at"]), tmp_path)
 
 
-def test_ve_bieu_do_khuyet_tat_du_sau_hinh(bang_tho: pd.DataFrame, bang_sach: pd.DataFrame,
+def test_ve_bieu_do_khuyet_tat(bang_tho: pd.DataFrame, bang_sach: pd.DataFrame,
                                           tmp_path: Path) -> None:
     thong_ke = thong_ke_lam_sach(bang_tho, bang_sach)
     bo_ve = BoVeBieuDo.cho_khuyet_tat(bang_tho, bang_sach, thong_ke, CauHinh.mac_dinh())
-    assert len(bo_ve) == 4
+    assert len(bo_ve) == 1
     cac_tep = bo_ve.luu_tat_ca(tmp_path)
-    assert [t.name.split("_")[0] for t in cac_tep] == ["h4", "h6", "h7", "h9"]
+    assert [t.name.split("_")[0] for t in cac_tep] == ["h4"]
 
 
 def test_ve_bieu_do_khi_khong_nhom_nao_du_mau(bang_sach: pd.DataFrame, tmp_path: Path) -> None:
@@ -67,7 +67,7 @@ def test_ve_bieu_do_khuyet_tat_bo_h6_h9_khi_khong_co_loi(tmp_path: Path) -> None
     sau = lam_sach(tho)
     bo_ve = BoVeBieuDo.cho_khuyet_tat(tho, sau, thong_ke_lam_sach(tho, sau), CauHinh.mac_dinh())
     ten = [b.ten_tep.split("_")[0] for b in bo_ve]
-    assert ten == ["h4", "h7"]
+    assert ten == ["h4"]
 
 
 def test_ve_bieu_do_so_lieu_hinh_khop_bang(bang_sach: pd.DataFrame) -> None:

@@ -231,10 +231,7 @@ ngày đơn lẻ tạo ra kết luận.
 - **H2** (loại đường);
 - **H3** (điểm nghẽn).
 
-**Phụ lục báo cáo:** H5 (bổ sung theo tuyến đường), H4, H7.
-
-**H6** (sai kiểu theo cột) và **H9** (bản ghi trùng theo tháng) không được sinh, vì dữ liệu thật có 0 ô
-sai kiểu và 0 bản ghi trùng. Số 0 vẫn có trong B3, nhật ký và `tom_tat.json`.
+**Phụ lục báo cáo:** H5 (bổ sung theo tuyến đường), H4.
 
 | Tệp | Nội dung | Kết luận có thể rút ra |
 |---|---|---|
@@ -253,4 +250,4 @@ sai kiểu và 0 bản ghi trùng. Số 0 vẫn có trong B3, nhật ký và `to
 | `hinh/h2_toc_do_un_tac_theo_loai_duong.png` | Hai thanh ngang chung trục: trung vị (xanh) và tỷ lệ ùn tắc (cam); loại không xếp hạng tô xám, đặt cuối | Khác biệt giữa trunk và nhóm tertiary/primary |
 | `hinh/h3_diem_nghen_top.png` | Top 10 theo cột `hang`: tỷ lệ ngày có ùn tắc, nhãn "tỷ lệ% (x/y ngày)"; không hiện số liệu theo bản ghi (xem B7) | Điểm nghẽn kèm số ngày quan sát |
 | `hinh/h5_un_tac_theo_ten_duong.png` | Bổ sung: Top 10 tuyến (gộp đoạn theo tên đường đã chuẩn hoá, ≥ 500 bản ghi, ≥ 5 đoạn) theo tỷ lệ bản ghi ùn tắc, kèm bản ghi ùn tắc/tổng, số đoạn, số ngày (bảng B17) | Trương Định 83,43%; đoạn đo nhiều có trọng số lớn hơn |
-| `hinh/h4`, `h7` | Khuyết tật dữ liệu: H4 hai khung theo đơn vị (ô / dòng), hiện cả khoá bằng 0; H7 phân bố tốc độ | Xem `quyet_dinh_lam_sach.md` |
+| `hinh/h4` | Khuyết tật dữ liệu: H4 hai khung theo đơn vị (ô / dòng), hiện cả khoá bằng 0 | Xem `quyet_dinh_lam_sach.md` |

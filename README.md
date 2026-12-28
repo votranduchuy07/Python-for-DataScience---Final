@@ -79,7 +79,7 @@ Lệnh cuối mất khoảng 30 đến 70 giây tuỳ máy. Chạy thành công 
 [xong] bieu-do
 ```
 
-Kết quả nằm trong `ket_qua/`: 17 bảng CSV, 6 biểu đồ PNG, `tom_tat.json` và `nhat_ky.log`.
+Kết quả nằm trong `ket_qua/`: 17 bảng CSV, 5 biểu đồ PNG, `tom_tat.json` và `nhat_ky.log`.
 
 **Chạy riêng từng giai đoạn** (theo đúng thứ tự, vì giai đoạn sau đọc kết quả của giai đoạn trước):
 
@@ -176,9 +176,6 @@ Chương trình có 42 lớp. Tên tệp tính từ `src/giao_thong/`.
 | `HinhTuyenDuong` | `bieu_do.py` | Vẽ tỷ lệ ùn tắc của các tuyến sau khi gộp đoạn theo tên đường. |
 | `HinhLoi` | `bieu_do.py` | Giữ phần dữ liệu chung cho các hình về khuyết tật. |
 | `HinhLoiTongQuan` | `bieu_do.py` | Vẽ tổng quan khuyết tật trong dữ liệu thô. |
-| `HinhSaiKieuTheoCot` | `bieu_do.py` | Vẽ số ô sai kiểu và ngoài miền của từng cột. |
-| `HinhPhanBoTocDo` | `bieu_do.py` | Vẽ phân bố vận tốc trước và sau làm sạch. |
-| `HinhBanGhiTrungTheoThang` | `bieu_do.py` | Vẽ tỷ lệ bản ghi trùng theo tháng. |
 | `BoVeBieuDo` | `bieu_do.py` | Giữ danh sách biểu đồ và lưu tất cả vào một thư mục. |
 | `QuyTrinh` | `quy_trinh.py` | Điều phối bốn giai đoạn và ghi `tom_tat.json`. |
 | `LoiDoAn` | `lop_co_so.py` | Làm lớp gốc cho mọi ngoại lệ riêng của chương trình. |

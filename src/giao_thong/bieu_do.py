@@ -548,74 +548,6 @@ class HinhLoiTongQuan(HinhLoi):
         hinh.text(tam, 0.025, chu_thich, ha="center", va="bottom", fontsize=9)
 
 
-class HinhSaiKieuTheoCot(HinhLoi):
-    """Thanh ngang so o sai kieu va so o ngoai mien gia tri cua tung cot (hai loai tach rieng)."""
-
-    def ve(self, hinh: Figure) -> None:
-        """Ve so o sai kieu va ngoai mien theo cot.
-
-        Tham so:
-            hinh: doi tuong Figure rong.
-
-        Tra ve:
-            None.
-        """
-        truc = hinh.subplots()
-        bang = self._do_luong.bang_loi_theo_cot()
-        bang = bang[(bang["so_o_sai_kieu"] > 0) | (bang["so_o_ngoai_mien"] > 0)]
-        bang = bang.sort_values("so_o_ngoai_mien")
-        mien = self._cau_hinh["mien_gia_tri"]
-        nhan = [f"{c}  (miền {mien[c][0]}–{mien[c][1] if mien[c][1] is not None else '∞'})"
-                if c in mien else c for c in bang["cot"]]
-        vi_tri = np.arange(len(bang))
-        sai = truc.barh(vi_tri + 0.2, bang["so_o_sai_kieu"], height=0.38,
-                        color=self._kieu["mau"][2], label="Sai kiểu (không đọc được đúng kiểu)")
-        ngoai = truc.barh(vi_tri - 0.2, bang["so_o_ngoai_mien"], height=0.38,
-                          color=self._kieu["mau"][1], label="Ngoài miền hợp lệ → để trống")
-        self._ghi_so(truc, list(sai) + list(ngoai), ngang=True)
-        lon_nhat = bang[["so_o_sai_kieu", "so_o_ngoai_mien"]].to_numpy().max() if len(bang) else 1
-        truc.set_yticks(vi_tri, nhan)
-        truc.set_xlim(0, max(lon_nhat, 1) * 1.15)
-        truc.set_xlabel("Số ô")
-        truc.set_ylabel("Cột (miền giá trị hợp lệ)")
-        truc.set_title("Sai kiểu và ngoài miền hợp lệ theo cột (hai loại đếm riêng)")
-        truc.legend(frameon=False, fontsize=10, loc="lower right")
-
-class HinhBanGhiTrungTheoThang(HinhLoi):
-    """Cot ty le ban ghi trung su kien theo thang, kem so dong xung dot duoc giu lai."""
-
-    def ve(self, hinh: Figure) -> None:
-        """Ve ty le ban ghi trung su kien theo thang.
-
-        Tham so:
-            hinh: doi tuong Figure rong.
-
-        Tra ve:
-            None.
-        """
-        truc = hinh.subplots()
-        bang = self._do_luong.trung_theo_thang()
-        cot = truc.bar(bang["thang"], bang["ty_le_trung_pt"], width=0.6,
-                       color=self._kieu["mau"][1], label="Tỷ lệ bản ghi trùng sự kiện đo")
-        for khoi, so_trung, tong in zip(cot, bang["so_ban_ghi_trung"], bang["so_ban_ghi"]):
-            truc.annotate(f"{so_trung:,}/{tong:,}".replace(",", "."),
-                          (khoi.get_x() + khoi.get_width() / 2, khoi.get_height()),
-                          xytext=(0, 3), textcoords="offset points", ha="center",
-                          fontsize=10,
-                              color=self._kieu["mau_chu"])
-        tong_trung = int(bang["so_ban_ghi_trung"].sum())
-        tong_xung_dot = int(bang["so_dong_xung_dot"].sum())
-        truc.text(0.5, 0.6, f"Tổng: {tong_trung:,} bản ghi trùng bị loại; "
-                  f"{tong_xung_dot:,} dòng xung đột được giữ lại".replace(",", "."),
-                  transform=truc.transAxes, ha="center", fontsize=10, color=self._kieu["mau_chu"])
-        tham_so = self._cau_hinh["ban_ghi_trung"]
-        truc.set_ylim(0, max(bang["ty_le_trung_pt"].max(), 1) * 1.2)
-        truc.tick_params(axis="x", rotation=45)
-        truc.set_ylabel("Bản ghi trùng (% số bản ghi của tháng)")
-        truc.set_title("Bản ghi trùng chính xác theo tháng")
-        truc.set_xlabel(f"Tháng (khoá: {', '.join(tham_so['khoa_su_kien'])}; nhãn = trùng/tổng)")
-        truc.legend(frameon=False, fontsize=10)
-
 class BoVeBieuDo:
     """Giu danh sach bieu do va luu tat ca vao mot thu muc."""
 
@@ -658,11 +590,7 @@ class BoVeBieuDo:
     @classmethod
     def cho_khuyet_tat(cls, truoc: pd.DataFrame, sau: pd.DataFrame,
                        thong_ke: dict[str, int], cau_hinh: CauHinh) -> BoVeBieuDo:
-        """Tao bo bieu do khuyet tat du lieu (h4, h7; h6/h9 co dieu kien).
-
-        H6 (sai kieu theo cot) chi ve khi co it nhat mot o sai kieu; H9 (ban ghi trung theo
-        thang) chi ve khi co ban ghi trung hoac dong xung dot. Voi du lieu that hai so nay bang 0
-        nen hai hinh khong duoc sinh; so 0 van nam trong B3, nhat ky va tom_tat.json.
+        """Tao bo bieu do khuyet tat du lieu (h4).
 
         Tham so:
             truoc: bang du lieu tho.
@@ -674,9 +602,6 @@ class BoVeBieuDo:
             Doi tuong BoVeBieuDo.
         """
         do_luong = DoLuongLoi(truoc, cau_hinh)
-        co_sai_kieu = int(do_luong.bang_loi_theo_cot()["so_o_sai_kieu"].sum()) > 0
-        trung = do_luong.trung_theo_thang()
-        co_trung = int(trung["so_ban_ghi_trung"].sum() + trung["so_dong_xung_dot"].sum()) > 0
         cac_lop = [
             ("h4_loi_tong_quan.png", HinhLoiTongQuan, True),
         ]

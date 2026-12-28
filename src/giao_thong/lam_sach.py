@@ -875,37 +875,6 @@ class DoLuongLoi:
             })
         return pd.DataFrame(dong)
 
-    def toc_do_tho(self) -> pd.Series:
-        """Cot toc do tho chuyen sang so, chua loai gia tri ngoai mien.
-
-        Tham so:
-            (khong co)
-
-        Tra ve:
-            Cot so thuc; o khong doc duoc thanh NaN.
-        """
-        cot = self._cau_hinh["phan_tich"]["cot_toc_do"]
-        return pd.to_numeric(_lam_trong_thanh_thieu(self._truoc[cot]), errors="coerce")
-
-    def trung_theo_thang(self) -> pd.DataFrame:
-        """Dem ban ghi trung su kien va dong xung dot theo thang, tren cac dong vao buoc loai trung.
-
-        Tham so:
-            (khong co)
-
-        Tra ve:
-            Bang cot: thang, so_ban_ghi, so_ban_ghi_trung, ty_le_trung_pt, so_dong_xung_dot.
-        """
-        danh_dau = self._buoc["LoaiBanGhiTrung"].danh_dau
-        thang = danh_dau["thoi_gian"].dt.strftime("%Y-%m")
-        ket_qua = danh_dau.assign(thang=thang).groupby("thang").agg(
-            so_ban_ghi=("trung", "size"), so_ban_ghi_trung=("trung", "sum"),
-            so_dong_xung_dot=("xung_dot", "sum")).reset_index()
-        ket_qua["ty_le_trung_pt"] = (
-            ket_qua["so_ban_ghi_trung"] / ket_qua["so_ban_ghi"] * 100).round(2)
-        return ket_qua[["thang", "so_ban_ghi", "so_ban_ghi_trung", "ty_le_trung_pt",
-                        "so_dong_xung_dot"]]
-
     def bang_toc_do_dang_nghi(self) -> pd.DataFrame:
         """Thong ke rieng cac toc do hop le nhung dang khao sat them (0 va 1 km/h).
 
