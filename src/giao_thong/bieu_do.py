@@ -679,7 +679,6 @@ class BoVeBieuDo:
         co_trung = int(trung["so_ban_ghi_trung"].sum() + trung["so_dong_xung_dot"].sum()) > 0
         cac_lop = [
             ("h4_loi_tong_quan.png", HinhLoiTongQuan, True),
-            ("h7_loi_phan_bo_toc_do.png", HinhPhanBoTocDo, True),
         ]
         cac_hinh: list[BieuDo] = [lop(ten, cau_hinh, do_luong, sau, thong_ke)
                                   for ten, lop, can_ve in cac_lop if can_ve]
