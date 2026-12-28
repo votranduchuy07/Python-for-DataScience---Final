@@ -385,6 +385,7 @@ class HinhTuyenDuong(BieuDo):
         truc.set_xlim(0, 112)
         truc.set_xticks(range(0, 101, 20))
         truc.set_xlabel("Tỷ lệ bản ghi ùn tắc (%)")
+        truc.set_ylabel("Tên tuyến đường")
         truc.set_title(f"Gộp các đoạn theo tên đường đã chuẩn hoá · ≥ "
                        f"{so_vn(nguong['so_ban_ghi_toi_thieu'])} bản ghi và ≥ "
                        f"{nguong['so_doan_toi_thieu']} đoạn mỗi tuyến")
